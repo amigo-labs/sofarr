@@ -7,9 +7,9 @@
 
 <p align="center">
   <a href="https://amigo-labs.dev/sofarr/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Fstatus.json&style=flat-square" alt="Status"></a>
-  <a href="https://github.com/amigo-labs/amigo-sofarr/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Fversion.json&style=flat-square" alt="Release"></a>
-  <a href="https://github.com/amigo-labs/amigo-sofarr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/amigo-labs/amigo-sofarr/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
-  <a href="https://github.com/amigo-labs/amigo-sofarr/blob/main/LICENSE"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Flicense.json&style=flat-square" alt="License"></a>
+  <a href="https://github.com/amigo-labs/sofarr/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Fversion.json&style=flat-square" alt="Release"></a>
+  <a href="https://github.com/amigo-labs/sofarr/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/amigo-labs/sofarr/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://github.com/amigo-labs/sofarr/blob/main/LICENSE"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Flicense.json&style=flat-square" alt="License"></a>
   <a href="https://amigo-labs.dev/sofarr/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fsofarr%2Fsite.json&style=flat-square" alt="amigo-labs.dev"></a>
 </p>
 <!-- /amigo-labs header -->
