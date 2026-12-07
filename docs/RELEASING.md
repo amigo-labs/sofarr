@@ -1,7 +1,7 @@
 # Releasing amigo-sofarr
 
 **release-please** keeps a release PR open on `main`; merging it tags the version, and
-`release.yml` builds the container image `ghcr.io/amigo-labs/amigo-sofarr` for `linux/amd64`
+`release.yml` builds the container image `ghcr.io/amigo-labs/sofarr` for `linux/amd64`
 and `linux/arm64`, pushes it and publishes the draft release.
 
 ## TL;DR
@@ -55,15 +55,17 @@ release.
   PAT with contents and pull-requests write), so CI also runs on the release PR. Without it
   the workflow's own token is used; that needs **Settings → Actions → General → Allow GitHub
   Actions to create and approve pull requests** and starts no CI on the release PR.
-- **Image visibility:** the first push creates the package `amigo-sofarr` in the organization's
+- **Image visibility:** the first push creates the package `sofarr` in the organization's
   packages, private by default. Make it public once under **Package settings → Change
   visibility**, so `docker pull` works without a login. The image's
   `org.opencontainers.image.source` label links the package to this repository.
+  Releases up to 1.4.0 went to `ghcr.io/amigo-labs/amigo-sofarr`, from before the repository
+  dropped its `amigo-` prefix; that package gets no new versions.
 
 ## Using a release
 
 ```sh
-docker pull ghcr.io/amigo-labs/amigo-sofarr:latest   # or :0.1 / :0.1.0
+docker pull ghcr.io/amigo-labs/sofarr:latest   # or :0.1 / :0.1.0
 ```
 
 `compose.example.yml` uses the image; pin a version (`:0.1`) to update deliberately.

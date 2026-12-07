@@ -20,7 +20,10 @@ and imports them into your library.
 
 Written in Rust. Single static binary, single container, SQLite.
 
-> **Status:** early development. Not usable yet. See [`docs/specs/README.md`](docs/specs/README.md).
+> **Status:** beta. Movies, TV shows and the web interface are in place and released (see the
+> [releases](https://github.com/amigo-labs/sofarr/releases)); running it in shadow mode next to
+> Radarr and Sonarr, and then replacing them, is still being tried out. Open items:
+> [`docs/specs/README.md`](docs/specs/README.md).
 
 ## Not affiliated with Servarr
 
@@ -39,7 +42,7 @@ curl localhost:7676/api/health
 Docker, the released image (`linux/amd64`, `linux/arm64`):
 
 ```sh
-docker run --rm -p 7676:7676 ghcr.io/amigo-labs/amigo-sofarr:latest
+docker run --rm -p 7676:7676 ghcr.io/amigo-labs/sofarr:latest
 ```
 
 or built from the repository:

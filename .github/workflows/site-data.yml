@@ -3,8 +3,8 @@
 # monogram) or ui/src/theme/ (the shared app theme, spec amigo-theme) no longer
 # matches docs/site/project.yml. The check lives in amigo-labs/website
 # (docs/project-data.md); regenerate there with
-# `node scripts/monogram.ts amigo-labs/amigo-sofarr --out ../amigo-sofarr/assets/brand` and
-# `pnpm theme amigo-labs/amigo-sofarr --out ../amigo-sofarr/ui/src/theme`.
+# `node scripts/monogram.ts amigo-labs/sofarr --out ../sofarr/assets/brand` and
+# `pnpm theme amigo-labs/sofarr --out ../sofarr/ui/src/theme`.
 
 name: Site data
 

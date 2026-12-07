@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the release for a tag v<version>: the container image
-# ghcr.io/amigo-labs/amigo-sofarr for linux/amd64 and linux/arm64, each
+# ghcr.io/amigo-labs/sofarr for linux/amd64 and linux/arm64, each
 # platform built natively on its own GitHub-hosted runner (no emulation),
 # joined into one multi-platform image tagged <version>, <major>.<minor>
 # and latest; then the tag's GitHub release, which release-please created
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/amigo-labs/amigo-sofarr
+  IMAGE: ghcr.io/amigo-labs/sofarr
   # The same tags and labels in both jobs: the label version is the release's.
   TAGS: |
     type=semver,pattern={{version}},value=${{ inputs.tag }}
