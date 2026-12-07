@@ -3,7 +3,7 @@
 # For live mode (grab and import), remove ":ro".
 services:
   amigo-sofarr:
-    image: ghcr.io/amigo-labs/amigo-sofarr:latest   # or pin a version, e.g. :0.1
+    image: ghcr.io/amigo-labs/sofarr:latest   # or pin a version, e.g. :0.1
     # build: ./amigo-sofarr                         # or build it yourself from the repository
     # The image is based on Alpine and ships yt-dlp and ffmpeg for the trailers.
     container_name: amigo-sofarr
