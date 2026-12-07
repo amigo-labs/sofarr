@@ -76,8 +76,8 @@ features:
       de: Qualitätsprofile mit Cutoff und Upgrades, Größengrenzen, Custom Formats mit Punktwerten, Propers und Repacks sowie Sprach- und Indexer-Einstellungen entscheiden, welches Release geholt wird.
   - title: { en: Usenet from search to library, de: Usenet von der Suche bis zur Bibliothek }
     text:
-      en: New releases via Newznab RSS and search, downloads through nzbget, then import with renaming into the library — hardlink-friendly with downloads and library under one mount.
-      de: Neue Releases über Newznab-RSS und -Suche, Downloads über nzbget, danach Import mit Umbenennung in die Bibliothek – Hardlink-freundlich, mit Downloads und Bibliothek unter einem Mount.
+      en: New releases via Newznab RSS and search, downloads through nzbget or Krake, then import with renaming into the library — hardlink-friendly with downloads and library under one mount.
+      de: Neue Releases über Newznab-RSS und -Suche, Downloads über nzbget oder Krake, danach Import mit Umbenennung in die Bibliothek – Hardlink-freundlich, mit Downloads und Bibliothek unter einem Mount.
   - title: { en: Move over from Radarr and Sonarr, de: Umzug von Radarr und Sonarr }
     text:
       en: Imports profiles, custom formats, quality definitions, settings and the library from a running instance, and a shadow mode runs alongside it and logs what sofarr would grab before it takes over.
@@ -88,8 +88,8 @@ features:
       de: Episoden, Mehrfach-Episoden, Staffelpakete, tägliche und Anime-Nummerierung, Specials und Serien-Metadaten von TVDB.
   - title: { en: Web UI, de: Web-Oberfläche }
     text:
-      en: Built into the binary, with an overview, movies, series, calendar, missing, blocklist and backups; monitor, search, change profiles, rename and move from the browser, with a light and a dark theme.
-      de: Im Binary eingebaut, mit Übersicht, Filmen, Serien, Kalender, Fehlendem, Blocklist und Backups; überwachen, suchen, Profile ändern, umbenennen und verschieben im Browser, mit hellem und dunklem Design.
+      en: Built into the binary, with an overview, movies, series, calendar, missing, blocklist and backups; monitor, search, change profiles, rename and move from the browser, in a dark cinema look with poster tiles and backdrops.
+      de: Im Binary eingebaut, mit Übersicht, Filmen, Serien, Kalender, Fehlendem, Blocklist und Backups; überwachen, suchen, Profile ändern, umbenennen und verschieben im Browser, in einem dunklen Kino-Look mit Poster-Kacheln und Hintergrundbildern.
   - title: { en: Discover, de: Entdecken }
     text:
       en: Trending and popular titles from TMDB, search, previews, people with their filmography and adding movies and series in one click; a person can become an import list.
@@ -110,6 +110,10 @@ features:
     text:
       en: An own reader for MKV and MP4 headers finds codecs, resolution, HDR, audio and subtitle tracks of every file and fills the naming tokens.
       de: Ein eigener Leser für MKV- und MP4-Header ermittelt Codecs, Auflösung, HDR, Ton- und Untertitelspuren jeder Datei und füllt die Benennungs-Tokens.
+  - title: { en: Re-encoding oversized files, de: Zu große Dateien neu encodieren }
+    text:
+      en: Finds library files too large for their resolution and re-encodes them to HEVC with ffmpeg in a background job, largest first; lossless audio without Atmos becomes E-AC-3, and the original goes to the recycle bin only once the result checks out.
+      de: Findet Dateien in der Bibliothek, die für ihre Auflösung zu groß sind, und encodiert sie in einem Hintergrund-Job mit ffmpeg nach HEVC, die größten zuerst; verlustfreier Ton ohne Atmos wird zu E-AC-3, und das Original wandert erst in den Papierkorb, wenn das Ergebnis geprüft ist.
   - title: { en: Backups and login, de: Backups und Anmeldung }
     text:
       en: Scheduled and manual backups with restore; an optional login with sessions, API key and trusted networks.
