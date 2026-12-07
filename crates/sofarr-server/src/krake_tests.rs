@@ -1,6 +1,6 @@
 //! Krake as download client through its NZBGet-compatible JSON-RPC API
 //! (spec krake-download-client). The fake answers with the shapes of Krake's
-//! `crates/server/src/nzbget_api.rs` (amigo-labs/amigo-krake, MIT).
+//! `crates/server/src/nzbget_api.rs` (amigo-labs/krake, MIT).
 
 use std::sync::{Arc, Mutex};
 

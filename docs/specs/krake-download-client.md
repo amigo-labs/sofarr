@@ -13,7 +13,7 @@ oracle: none
 
 `sofarr.md` §8 planned amigo-downloader as a second download client "after Radarr is replaced",
 and §10 left open whether it becomes a library crate or a daemon with an API. amigo-downloader is
-now **Krake** (`amigo-labs/amigo-krake`, MIT): a download manager that runs as a server with a
+now **Krake** (`amigo-labs/krake`, MIT): a download manager that runs as a server with a
 Usenet engine and an NZBGet-compatible JSON-RPC API (`POST /jsonrpc`, HTTP Basic Auth), built for
 Sonarr/Radarr. sofarr's download client already speaks that protocol for nzbget (D6).
 
@@ -21,7 +21,7 @@ Decision D32 (owner, 2026-11-19): sofarr uses Krake through its NZBGet-compatibl
 existing `[nzbget]` configuration — no second `DownloadClient` implementation. Krake's API had
 gaps that made it unusable for sofarr (the NZB of `append` was dropped, categories ignored, the
 history had no `Name`, all NZBs shared one folder); they are fixed in Krake itself
-(amigo-labs/amigo-krake#134). This spec proves that sofarr's whole download path works against Krake's answers,
+(amigo-labs/krake#134). This spec proves that sofarr's whole download path works against Krake's answers,
 which differ from nzbget's in details (version text, fields always present but zero, failures
 failure kinds limited to health, par, unpack and no media, ids derived from Krake's own download ids).
 

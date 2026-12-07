@@ -63,7 +63,7 @@ Terms. **Theme files**: `tokens.css`, `components.css` and `theme.json`, written
 
 ## Technical notes
 
-- The theme files live in `ui/src/theme/`; regenerate with `pnpm theme amigo-labs/amigo-sofarr --out ../amigo-sofarr/ui/src/theme` in amigo-labs/website. `.github/workflows/site-data.yml` passes `theme-dir: ui/src/theme` to the reusable check and triggers on that folder as well as on `docs/site/**`. The formatter and linter skip the generated folder.
+- The theme files live in `ui/src/theme/`; regenerate with `pnpm theme amigo-labs/sofarr --out ../sofarr/ui/src/theme` in amigo-labs/website. `.github/workflows/site-data.yml` passes `theme-dir: ui/src/theme` to the reusable check and triggers on that folder as well as on `docs/site/**`. The formatter and linter skip the generated folder.
 - `theme/tokens.css` is dark on `:root`, light under `data-theme="light"`, and follows the system when the root has no `data-theme`. `app.html` carries `data-theme="dark"`; its inline script (which exists today and applies the stored choice before the first paint) sets `light`, or removes the attribute for `system`. `data-color-mode` and Primer's `data-*-theme` attributes go.
 - `ui/src/app.css` defines the Primer-style names the components use (69 of them: `--base-size-*`, `--bgColor-*`, `--fgColor-*`, `--borderColor-*`, `--button-*`, `--text-*`, `--fontStack-*`, …) from the tokens, so the components need no rename. `--fontStack-system` becomes the theme's sans stack (Inter first).
 - The stored key stays `sofarr-theme` with the values `light`, `dark` and, new, `system`; anything else counts as no choice.
