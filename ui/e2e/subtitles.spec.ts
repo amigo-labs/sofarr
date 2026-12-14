@@ -136,7 +136,7 @@ test.describe('subtitle overview (AC-11)', () => {
   test('switched off, the overview says why and offers no search (AC-15)', async ({ page }) => {
     await page.goto(`${RATINGS}/untertitel`);
     await expect(page.getByTestId('subtitles-off')).toHaveText(
-      'Keine Untertitelsuche: Kein OpenSubtitles-Zugang eingetragen ([opensubtitles] fehlt in der Konfiguration)',
+      'Keine Untertitelsuche: Kein OpenSubtitles-Zugang eingetragen (unter Einstellungen oder [opensubtitles] in der Konfiguration)',
     );
     await expect(page.getByRole('button', { name: /Jetzt suchen/ })).toHaveCount(0);
   });

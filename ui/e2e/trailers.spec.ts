@@ -42,7 +42,7 @@ test.describe('trailer state on the pages (AC-10)', () => {
     const button = box(page).getByRole('button', { name: 'Trailer laden' });
     await expect(button).toBeDisabled();
     await expect(button).toHaveAccessibleDescription(
-      'Keine Trailer-Downloads: [tmdb] fehlt in der Konfiguration',
+      'Keine Trailer-Downloads: TMDB ist nicht eingerichtet (Einstellungen oder [tmdb])',
     );
   });
 
@@ -183,7 +183,7 @@ test.describe('system page (AC-12)', () => {
     await page.goto(`${EXTRAS}/system`);
     await expectSystemPage(page);
     await expect(page.getByTestId('trailers')).toHaveText(
-      'keine Downloads – [tmdb] fehlt in der Konfiguration',
+      'keine Downloads – TMDB ist nicht eingerichtet (Einstellungen oder [tmdb])',
     );
     await page.goto(`${LIBRARY}/system`);
     await expectSystemPage(page);
