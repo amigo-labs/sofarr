@@ -3,7 +3,7 @@
 //! next to the database and served from it, also while the provider is down.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path as FsPath, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -36,6 +36,10 @@ pub struct Images {
     /// The TMDB images (`{size}/{file}`) sofarr handed out in an answer: only these are
     /// loaded from TMDB, so the image route is no open proxy (spec discover AC-17).
     issued: Arc<Mutex<HashSet<String>>>,
+    /// How long sofarr leaves a provider alone after it could not be reached.
+    pub pause: std::time::Duration,
+    /// Per provider host: since when it could not be reached (spec web-ui-library AC-21).
+    unreachable: Arc<Mutex<HashMap<String, std::time::Instant>>>,
 }
 
 impl Images {
@@ -50,6 +54,8 @@ impl Images {
                 .join("cache")
                 .join("images"),
             issued: Arc::default(),
+            pause: std::time::Duration::from_secs(300),
+            unreachable: Arc::default(),
         }
     }
 
@@ -61,6 +67,49 @@ impl Images {
             issued.insert(key);
         }
         Some(url)
+    }
+
+    /// Whether the host of `url` could not be reached within the pause.
+    fn paused(&self, url: &str) -> bool {
+        let Ok(unreachable) = self.unreachable.lock() else {
+            return false;
+        };
+        unreachable
+            .get(host(url))
+            .is_some_and(|since| since.elapsed() < self.pause)
+    }
+
+    /// Notes that the host of `url` cannot be reached; warns when it was reachable before.
+    fn note_unreachable(&self, url: &str, error: reqwest::Error) {
+        let host = host(url);
+        if self.mark_unreachable(host) {
+            tracing::warn!(
+                host,
+                error = %error.without_url(),
+                pause_seconds = self.pause.as_secs(),
+                "image provider unreachable; uncached images are not asked for during the pause"
+            );
+        }
+    }
+
+    /// Records `host` as unreachable from now; `true` when it was not within a pause before
+    /// (then sofarr warns once).
+    fn mark_unreachable(&self, host: &str) -> bool {
+        let Ok(mut unreachable) = self.unreachable.lock() else {
+            return false;
+        };
+        let known = unreachable
+            .get(host)
+            .is_some_and(|since| since.elapsed() < self.pause);
+        unreachable.insert(host.to_owned(), std::time::Instant::now());
+        !known
+    }
+
+    /// Forgets that the host of `url` could not be reached.
+    fn note_reachable(&self, url: &str) {
+        if let Ok(mut unreachable) = self.unreachable.lock() {
+            unreachable.remove(host(url));
+        }
     }
 
     /// The handed-out TMDB image `{size}/{file}`, as sofarr stored it.
@@ -167,14 +216,31 @@ async fn store(file: &FsPath, bytes: &[u8]) {
     }
 }
 
-async fn fetch(http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
-    let response = http
+/// The host part of a URL (`scheme://host[:port]/…`).
+fn host(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split('/').next().unwrap_or(rest)
+}
+
+/// Loads an image. A provider that cannot be reached is not asked again during the pause,
+/// so the UI gets its 404 (and shows the placeholder) at once.
+async fn fetch(images: &Images, http: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    if images.paused(url) {
+        return None;
+    }
+    let response = match http
         .get(url)
         .timeout(std::time::Duration::from_secs(20))
         .send()
         .await
-        .map_err(|e| tracing::debug!(error = %e.without_url(), "poster not loaded"))
-        .ok()?;
+    {
+        Ok(response) => response,
+        Err(e) => {
+            images.note_unreachable(url, e);
+            return None;
+        }
+    };
+    images.note_reachable(url);
     if !response.status().is_success() {
         tracing::debug!(status = %response.status(), "poster not loaded");
         return None;
@@ -220,7 +286,7 @@ async fn backdrop(app: &App, kind: &str, media: MediaRef) -> Result<Response, Ap
         return Ok(image(bytes, &path));
     }
     let url = format!("{}/{BACKDROP_SIZE}{path}", images.tmdb);
-    match fetch(&app.http, &url).await {
+    match fetch(&app.images, &app.http, &url).await {
         Some(bytes) => {
             store(&file, &bytes).await;
             Ok(image(bytes, &path))
@@ -273,7 +339,7 @@ pub async fn poster(
         return Ok(image(bytes, &path));
     }
     for (source, url) in sources {
-        if let Some(bytes) = fetch(&app.http, &url).await {
+        if let Some(bytes) = fetch(&app.images, &app.http, &url).await {
             store(&file, &bytes).await;
             return Ok(image(bytes, &source));
         }
@@ -311,7 +377,7 @@ pub async fn tmdb_image(
     let Some(issued) = images.issued(&format!("{size}/{file}")) else {
         return Ok(not_found());
     };
-    match fetch(&app.http, &format!("{}/{issued}", images.tmdb)).await {
+    match fetch(&app.images, &app.http, &format!("{}/{issued}", images.tmdb)).await {
         Some(bytes) => {
             store(&cached, &bytes).await;
             Ok(image(bytes, &path))
@@ -325,6 +391,37 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn an_unreachable_host_is_warned_about_once_per_pause() {
+        // Spec web-ui-library AC-25: one warning, then quiet until the pause is over or the
+        // host answers again.
+        let mut images = Images::new(FsPath::new("data/sofarr.db"));
+        let tmdb = "https://image.tmdb.org/t/p/w342/a.jpg";
+        assert_eq!(host(tmdb), "image.tmdb.org");
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "first failure warns"
+        );
+        assert!(
+            !images.mark_unreachable("image.tmdb.org"),
+            "within the pause: quiet"
+        );
+        assert!(images.paused(tmdb));
+        assert!(!images.paused("https://artworks.thetvdb.com/banners/a.jpg"));
+        images.note_reachable(tmdb);
+        assert!(!images.paused(tmdb));
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "answered meanwhile: warns again"
+        );
+        images.pause = std::time::Duration::ZERO;
+        assert!(!images.paused(tmdb), "the pause is over");
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "after the pause: warns again"
+        );
+    }
 
     #[test]
     fn provider_paths_from_urls() {

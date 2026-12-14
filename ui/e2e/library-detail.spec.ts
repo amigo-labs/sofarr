@@ -98,6 +98,22 @@ test.describe('movie page (AC-05, AC-21)', () => {
     expect([...hosts]).toEqual([new URL(LIBRARY).host]);
   });
 
+  test('a poster still loading shows the initial until it arrives (AC-21)', async ({ page }) => {
+    // The image provider hangs (e.g. no DNS in the container): the tile is never empty.
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    await page.route('**/api/images/movie/**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${LIBRARY}/filme?suche=Boot`);
+    const items = page.getByTestId('library-items');
+    await expect(items.getByTestId('poster-placeholder')).toHaveText('D');
+    await expect(items.locator('img')).toHaveCSS('opacity', '0');
+    release();
+    await expect(items.locator('img')).toHaveCSS('opacity', '1');
+    await expect(items.getByTestId('poster-placeholder')).toHaveCount(0);
+  });
+
   test('grabs with state and message and blocklist entries; marking a grab as failed', async ({
     page,
     request,
