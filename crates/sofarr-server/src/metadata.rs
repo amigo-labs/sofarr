@@ -8,28 +8,27 @@ use sofarr_metadata::{MovieMetadata, Tmdb};
 use crate::app::App;
 
 pub fn tmdb(app: &App) -> anyhow::Result<Tmdb> {
-    let config = app
-        .config
-        .tmdb
-        .as_ref()
-        .context("[tmdb] fehlt in der Konfiguration")?;
+    let access = app
+        .effective_access(crate::access::Provider::Tmdb)
+        .context("TMDB ist nicht eingerichtet (Einstellungen oder [tmdb] in der Konfiguration)")?;
     Ok(Tmdb::with_base(
         app.http.clone(),
-        &config.api_key,
+        &access.api_key,
         &app.tmdb_api,
     ))
 }
 
-/// The TVDB client; `None` without `[tvdb]`.
+/// The TVDB client of the effective access (spec ui-api-keys); `None` without one.
 pub fn tvdb(app: &App) -> Option<sofarr_metadata::tvdb::Tvdb> {
-    app.config.tvdb.as_ref().map(|config| {
-        sofarr_metadata::tvdb::Tvdb::with_base(
-            app.http.clone(),
-            &config.api_key,
-            config.pin.clone(),
-            &app.tvdb_api,
-        )
-    })
+    app.effective_access(crate::access::Provider::Tvdb)
+        .map(|access| {
+            sofarr_metadata::tvdb::Tvdb::with_base(
+                app.http.clone(),
+                &access.api_key,
+                access.pin,
+                &app.tvdb_api,
+            )
+        })
 }
 
 /// Merges TMDB data into a library movie; library state (monitoring, profile, path) stays.

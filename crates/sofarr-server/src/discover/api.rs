@@ -63,7 +63,9 @@ pub struct DiscoverStatus {
 }
 
 async fn status(State(app): State<SharedApp>) -> Json<DiscoverStatus> {
-    let available = app.config.tmdb.is_some();
+    let available = app
+        .effective_access(crate::access::Provider::Tmdb)
+        .is_some();
     Json(DiscoverStatus {
         available,
         message: (!available).then(|| NO_TMDB.to_owned()),

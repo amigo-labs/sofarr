@@ -34,7 +34,7 @@ pub use library::Item;
 
 use crate::{
     app::{App, SharedApp},
-    config::{Config, Mode},
+    config::Mode,
     status::Job,
 };
 
@@ -70,35 +70,44 @@ impl SubtitleState {
     }
 }
 
-/// Why subtitles are off (AC-15), in German; `None` when they are on.
-pub fn off_reason(config: &Config) -> Option<String> {
-    if config.subtitles.enabled == Some(false) {
+/// Why subtitles are off (AC-15), in German; `None` when they are on. Without an
+/// OpenSubtitles access in `sofarr.toml` or saved in the UI (spec ui-api-keys) they are off.
+pub fn off_reason(app: &App) -> Option<String> {
+    if app.config.subtitles.enabled == Some(false) {
         return Some("Untertitel sind abgeschaltet ([subtitles] enabled = false)".to_owned());
     }
-    if config.opensubtitles.is_none() {
+    if app
+        .effective_access(crate::access::Provider::Opensubtitles)
+        .is_none()
+    {
         return Some(
-            "Kein OpenSubtitles-Zugang eingetragen ([opensubtitles] fehlt in der Konfiguration)"
+            "Kein OpenSubtitles-Zugang eingetragen (unter Einstellungen oder [opensubtitles] in der Konfiguration)"
                 .to_owned(),
         );
     }
     None
 }
 
-/// The provider client of a configuration; `None` while subtitles are off.
-pub fn client(config: &Config, http: &reqwest::Client) -> Option<OpenSubtitles> {
-    if off_reason(config).is_some() {
+/// The provider client of the effective access; `None` while subtitles are off.
+pub fn client(app: &App) -> Option<OpenSubtitles> {
+    if off_reason(app).is_some() {
         return None;
     }
-    let account = config.opensubtitles.as_ref()?;
+    let account = app.effective_access(crate::access::Provider::Opensubtitles)?;
+    let pause_ms = app
+        .config
+        .opensubtitles
+        .as_ref()
+        .map_or(crate::config::default_pause_ms(), |o| o.pause_ms);
     Some(OpenSubtitles::new(
-        http.clone(),
+        app.http.clone(),
         sofarr_subtitles::ProviderConfig {
-            url: account.url.clone(),
-            api_key: account.api_key.clone(),
-            username: account.username.clone(),
-            password: account.password.clone(),
+            url: app.opensubtitles_api.clone(),
+            api_key: account.api_key,
+            username: account.username.unwrap_or_default(),
+            password: account.password.unwrap_or_default(),
             user_agent: concat!("amigo-sofarr v", env!("CARGO_PKG_VERSION")).to_owned(),
-            pause: std::time::Duration::from_millis(account.pause_ms),
+            pause: std::time::Duration::from_millis(pause_ms),
         },
     ))
 }
@@ -134,7 +143,7 @@ pub struct RunReport {
 /// Records an imported file: its needs start afresh and the schedule searches them soon
 /// (AC-01, AC-10).
 pub async fn imported(app: &App, file: FileRef) {
-    if app.opensubtitles.is_none() {
+    if app.opensubtitles().is_none() {
         return;
     }
     if let Err(e) = app.db.reset_subtitle_needs(file).await {
@@ -203,9 +212,10 @@ async fn refresh_needs(app: &App, items: Vec<Item>) -> anyhow::Result<Vec<Item>>
 /// One run over `scope`. A provider failure stops it (subtitles stored so far stay) and
 /// is the error (AC-08).
 pub async fn run(app: &App, scope: Scope, now: Timestamp) -> anyhow::Result<RunReport> {
-    let Some(client) = &app.opensubtitles else {
+    let Some(client) = app.opensubtitles() else {
         return Ok(RunReport::default());
     };
+    let client = client.as_ref();
     let _guard = app.subtitles.lock.lock().await;
     let mut items = library::items(app).await?;
     match &scope {
@@ -506,8 +516,13 @@ fn next_wait(
 /// Starts the subtitle schedule (AC-02, AC-07) and the search after imports (AC-01);
 /// `None` while subtitles are off (AC-15).
 pub fn spawn_schedule(app: &SharedApp) -> Option<tokio::task::JoinHandle<()>> {
-    app.opensubtitles.as_ref()?;
-    let interval = Job::Subtitles.interval(app);
+    // An access saved later in the UI starts searching without a restart (spec ui-api-keys
+    // AC-03): the schedule runs whenever subtitles are not switched off; a run without an
+    // access does nothing.
+    if app.config.subtitles.enabled == Some(false) {
+        return None;
+    }
+    let interval = Job::Subtitles.schedule(app);
     let app = Arc::clone(app);
     Some(tokio::spawn(async move {
         let mut last_full: Option<tokio::time::Instant> = None;

@@ -48,8 +48,13 @@ pub struct App {
     pub queue_cache: crate::overview::QueueCache,
     /// Poster sources and cache (spec web-ui-library).
     pub images: crate::images::Images,
-    /// The subtitle provider; `None` while subtitles are off (spec subtitles).
-    pub opensubtitles: Option<sofarr_subtitles::OpenSubtitles>,
+    /// The subtitle provider; `None` while subtitles are off (spec subtitles). Rebuilt when
+    /// its access changes (spec ui-api-keys); read it through [`App::opensubtitles`].
+    pub opensubtitles: std::sync::RwLock<Option<Arc<sofarr_subtitles::OpenSubtitles>>>,
+    /// Provider access saved in the UI and the last checks (spec ui-api-keys).
+    pub access: crate::access::Access,
+    /// OpenSubtitles' API root for a saved access (tests use a fake).
+    pub opensubtitles_api: String,
     /// Run state of the subtitle search.
     pub subtitles: crate::subtitles::SubtitleState,
     /// TMDB's API root (tests use a fake).
@@ -90,6 +95,7 @@ impl App {
             format!("Datenbank {} nicht nutzbar", config.database.path.display())
         })?;
         let app = Self::with_db(config, db)?;
+        app.load_access().await?;
         if let Some(error) = pruning {
             app.show_backup_error(error);
         }
@@ -105,7 +111,6 @@ impl App {
         let (indexers, nzbget) = Self::build_clients(&config, &http);
         let auth = crate::auth::AuthState::new(&config.auth);
         let images = crate::images::Images::new(&config.database.path);
-        let opensubtitles = crate::subtitles::client(&config, &http);
         let trailers =
             crate::trailers::Runtime::new(std::sync::Arc::new(crate::trailers::ytdlp::YtDlp {
                 program: config.trailers.yt_dlp.clone(),
@@ -121,8 +126,12 @@ impl App {
             || sofarr_metadata::tvdb::TVDB_API.to_owned(),
             |t| t.url.clone(),
         );
+        let opensubtitles_api = config
+            .opensubtitles
+            .as_ref()
+            .map_or_else(crate::config::default_opensubtitles_url, |o| o.url.clone());
         let reencode = crate::reencode::run::State::new(&config.database.path);
-        Ok(Self {
+        let app = Self {
             config,
             db,
             http,
@@ -137,14 +146,18 @@ impl App {
             lists: crate::library_list::ListCache::default(),
             queue_cache: crate::overview::QueueCache::default(),
             images,
-            opensubtitles,
+            opensubtitles: std::sync::RwLock::new(None),
+            access: crate::access::Access::default(),
+            opensubtitles_api,
             subtitles: crate::subtitles::SubtitleState::default(),
             tmdb_api,
             tvdb_api,
             discover: crate::discover::Discover::default(),
             trailers,
             reencode,
-        })
+        };
+        app.refresh_opensubtitles();
+        Ok(app)
     }
 
     /// The indexer and download clients of a configuration on an HTTP client.
@@ -625,7 +638,10 @@ impl App {
     ) -> anyhow::Result<RefreshReport> {
         let mut report = RefreshReport::default();
         if movies {
-            if self.config.tmdb.is_some() {
+            if self
+                .effective_access(crate::access::Provider::Tmdb)
+                .is_some()
+            {
                 report.movies = metadata::refresh_all(self).await?;
             }
             let media = self.db.setting("config_mediamanagement").await?;

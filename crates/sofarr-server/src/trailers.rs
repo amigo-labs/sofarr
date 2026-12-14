@@ -289,8 +289,11 @@ fn configured(app: &App) -> Result<(), String> {
     if app.config.automation.mode == Mode::Shadow {
         return Err("Schattenmodus: sofarr lädt keine Trailer".to_owned());
     }
-    if app.config.tmdb.is_none() {
-        return Err("[tmdb] fehlt in der Konfiguration".to_owned());
+    if app
+        .effective_access(crate::access::Provider::Tmdb)
+        .is_none()
+    {
+        return Err("TMDB ist nicht eingerichtet (Einstellungen oder [tmdb])".to_owned());
     }
     Ok(())
 }
@@ -582,7 +585,7 @@ pub fn spawn_schedule(app: &SharedApp) -> Option<tokio::task::JoinHandle<()>> {
         if let Err(reason) = app.trailers.check_tools().await {
             tracing::warn!(%reason, "trailers: tools missing");
         }
-        if Job::Trailers.interval(&app).is_none() {
+        if Job::Trailers.schedule(&app).is_none() {
             return;
         }
         // Leftovers of a run a crash or restart interrupted.

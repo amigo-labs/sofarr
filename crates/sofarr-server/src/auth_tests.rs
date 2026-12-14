@@ -732,3 +732,36 @@ async fn unknown_clients_are_throttled_under_the_proxy() {
         .expect("login");
     assert_eq!(other.status(), StatusCode::OK);
 }
+
+/// Spec ui-api-keys AC-09: the access settings need a credential like every API request.
+#[tokio::test]
+async fn provider_access_needs_a_credential() {
+    let (server, _) = on("").await;
+    let requests = [
+        server.get("/api/settings/access"),
+        server
+            .client
+            .put(format!("{}/api/settings/access/tmdb", server.base))
+            .json(&json!({ "api_key": "x" })),
+        server
+            .post("/api/settings/access/tmdb/check")
+            .json(&json!({})),
+        server
+            .post("/api/settings/access/tmdb/reveal")
+            .json(&json!({ "field": "api_key" })),
+        server
+            .client
+            .delete(format!("{}/api/settings/access/tmdb", server.base)),
+    ];
+    for request in requests {
+        let answer = request.send().await.expect("request");
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    }
+    let with = server
+        .get("/api/settings/access")
+        .header("x-api-key", API_KEY)
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(with.status(), StatusCode::OK);
+}
