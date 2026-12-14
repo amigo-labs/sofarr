@@ -80,6 +80,7 @@ Terms used below:
 - [x] AC-20 (always): Posters reach the browser only from sofarr: the first request loads an image from TMDB/TVDB and stores it, every later request is answered from the cache, also while the image provider cannot be reached; if storing fails (folder not writable, disk full), the image is still delivered, the failure is logged, and a later request tries to store it again.
 - [x] AC-21 (error): If an item has no poster or the provider cannot be reached for an uncached one, then the UI shows a neutral placeholder with the item's initial; no request leaves the browser for anyone but sofarr.
 - [x] AC-22 (always): Every list and page works at 360 px width without horizontal scrolling (spec `web-ui-shell`), with lists shown as cards on narrow screens.
+- [x] AC-25 (error): If the image provider cannot be reached (no answer at all, e.g. no DNS), then sofarr logs one warning naming its host and answers every uncached image of that host with 404 at once for the next 5 minutes, without asking it; until a poster has arrived, the UI shows the placeholder of AC-21, so no tile stays empty while images load or hang.
 
 ## Technical notes
 
@@ -152,6 +153,7 @@ Terms used below:
 | AC-22 | `narrow screens (AC-22) › the movie list / the movie grid / the series list shows cards without horizontal scrolling` (`ui/e2e/library-lists.spec.ts`); `360 px (AC-22) › <page> fits without horizontal scrolling` for all 9 pages (`ui/e2e/library-a11y.spec.ts`) | verified | 0dc658c |
 | AC-23 | `compare_rename::tests::reports_names_per_file_against_sonarr` (`crates/sofarr-server/src/compare_rename.rs`); manual: Daniel Rück checked `compare-rename` against Radarr (200 movies) and Sonarr (3,625 episode files) with `scripts/compare-acceptance.ps1`, which reported the names per file (deviations in `docs/parity.md`, "Stand Dateinamen"), 2026-11-12 | verified | 0922d0a |
 | AC-24 | `library_files_tests::an_active_download_blocks_file_actions_and_goes_with_the_item` (`crates/sofarr-server/src/library_files_tests.rs`); `refused file actions (AC-24) › a file action refused for an active download shows the German message` (`ui/e2e/library-detail.spec.ts`) | verified | 7a98cd7 |
+| AC-25 | `image_tests::an_unreachable_provider_is_not_asked_again_for_a_while`, `image_tests::after_the_pause_the_provider_is_asked_again` (`crates/sofarr-server/src/image_tests.rs`); `movie page (AC-05, AC-21) › a poster still loading shows the initial until it arrives (AC-21)` (`ui/e2e/library-detail.spec.ts`) | verified | 2522ce2, a925b9f |
 
 ## Summary
 
@@ -168,6 +170,7 @@ Terms used below:
 - 2026-11-12: List view by default, switchable to posters; calendar as its own page (owner).
 - 2026-11-12: Actions: monitoring, profile, remove, rename, and moving a folder whose title changed since it was added (owner).
 - 2026-11-12: Posters through sofarr with a cache (owner; D24).
+- 2026-12-14 (fix): With a container without DNS the tiles stayed empty for minutes: every uncached poster waited up to 20 s for the provider, and the UI showed its placeholder only after a failure. Now the placeholder stands until the image arrives, and an unreachable provider is left alone for 5 minutes (AC-25).
 - 2026-11-12: New endpoints live under `/api/library/...`; the existing `/api/movies` and `/api/wanted` keep their shape so existing clients and scripts keep working.
 - 2026-11-12: List cache: a counter `library_version` (migration 0008, triggers on movies, series, episodes, files, titles and settings) keeps a computed list in memory until the library or the day changes; without it an answer took 120–200 ms in a debug build, with it under 10 ms (AC-04).
 - 2026-11-12: "Missing" as the spec defines it: a movie counts as missing only once it is available by its minimum availability; the CLI `wanted` and `/api/wanted` stay unchanged.
