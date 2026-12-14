@@ -156,7 +156,7 @@ Terms used below:
 | AC-10 | `ui/src/lib/reencode/reencode.test.ts`: „names the reasons of dynamic HDR“; `ui/e2e/reencode-page.spec.ts` (left-out list) | built |        |
 | AC-11 | `config::tests::keep_dynamic_hdr_is_on_by_default_and_checked` (`crates/sofarr-server/src/config.rs`) | built |        |
 | AC-12 | `media_refresh_tests::the_disk_scan_reads_dolby_vision_without_a_profile_in_both_modes` (`crates/sofarr-server/src/media_refresh_tests.rs`); `reencode::tests::the_api_answers_the_same_in_shadow_and_live_mode_and_changes_nothing` (`crates/sofarr-server/src/reencode/tests.rs`); `reencode::run::tests::shadow_mode_encodes_nothing` (`crates/sofarr-server/src/reencode/run/tests.rs`) | built |        |
-| AC-13 |      | open   |        |
+| AC-13 | CI job `docker` (`.github/workflows/ci.yml`): `ffmpeg -h encoder=libx265` of the image lists `-dolbyvision`, the line `offers_dolby_vision` looks for; first proof is the job's run on this branch | built |        |
 | AC-14 |      | open   |        |
 
 ## Decisions
@@ -176,3 +176,7 @@ Terms used below:
   `sofarr-core` must not depend on `sofarr-mediainfo` (D22). The rule's and the attempt's
   tests were written against the new interface and proved red by disabling the new check
   (`hdr.exclusion`, the Dolby Vision part of `check_result`) before it was turned back on.
+- 2026-12-14 (build): AC-13 is checked in the CI job `docker` with the same test sofarr's
+  `offers_dolby_vision` makes (a help line starting with `-dolbyvision`), as a shell `grep`,
+  because the job has no sofarr database to run `reencode-candidates` against. It cannot run
+  locally (no Docker here); its first CI run is the proof.
