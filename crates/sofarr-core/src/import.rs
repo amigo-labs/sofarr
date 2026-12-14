@@ -94,11 +94,21 @@ struct QualityDto {
 }
 
 impl QualityDto {
+    /// Parts in Radarr's vocabulary. Sonarr's qualities carry no `modifier` and name their
+    /// sources differently; a raw Sonarr source implies the modifier.
     fn parts(&self) -> Option<Parts> {
+        let (source, implied) = match self.source.as_deref()? {
+            "television" => ("tv", "none"),
+            "televisionRaw" => ("tv", "rawhd"),
+            "web" => ("webdl", "none"),
+            "webRip" => ("webrip", "none"),
+            "blurayRaw" => ("bluray", "remux"),
+            other => (other, "none"),
+        };
         parts_from_api(
-            self.source.as_deref()?,
+            source,
             self.resolution?,
-            self.modifier.as_deref()?,
+            self.modifier.as_deref().unwrap_or(implied),
         )
     }
 
@@ -387,7 +397,7 @@ pub fn settings(raw: &str) -> Result<Settings, ImportError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sofarr_parser::Language;
+    use sofarr_parser::{Language, Modifier, Source};
 
     const DEFINITIONS: &str = r#"[
         {"quality": {"id": 7, "name": "Bluray-1080p", "source": "bluray", "resolution": 1080, "modifier": "none"},
@@ -476,6 +486,46 @@ mod tests {
             custom_formats(raw),
             Err(ImportError::Regex { .. })
         ));
+    }
+
+    /// Sonarr's definitions as its API returns them: no `modifier`, its own source names
+    /// (`television`, `web`, `webRip`, `blurayRaw` from the parse oracle, `televisionRaw`
+    /// from the API docs).
+    const SONARR_DEFINITIONS: &str = r#"[
+        {"quality": {"id": 0, "name": "Unknown", "source": "unknown", "resolution": 0}, "title": "Unknown"},
+        {"quality": {"id": 4, "name": "HDTV-720p", "source": "television", "resolution": 720}, "title": "HDTV-720p"},
+        {"quality": {"id": 10, "name": "Raw-HD", "source": "televisionRaw", "resolution": 1080}, "title": "Raw-HD"},
+        {"quality": {"id": 3, "name": "WEBDL-1080p", "source": "web", "resolution": 1080}, "title": "WEBDL-1080p"},
+        {"quality": {"id": 15, "name": "WEBRip-1080p", "source": "webRip", "resolution": 1080}, "title": "WEBRip-1080p"},
+        {"quality": {"id": 7, "name": "Bluray-1080p", "source": "bluray", "resolution": 1080}, "title": "Bluray-1080p"},
+        {"quality": {"id": 20, "name": "Bluray-1080p Remux", "source": "blurayRaw", "resolution": 1080}, "title": "Bluray-1080p Remux"}
+    ]"#;
+
+    #[test]
+    fn imports_sonarr_quality_definitions() {
+        let catalog = quality_definitions(SONARR_DEFINITIONS).unwrap().catalog();
+        let name = |release: &str| {
+            catalog
+                .resolve(&sofarr_parser::parse(release).quality)
+                .name
+                .clone()
+        };
+        assert_eq!(name("Show.S01E01.720p.HDTV.x264-GRP"), "HDTV-720p");
+        assert_eq!(
+            name("Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP"),
+            "WEBDL-1080p"
+        );
+        assert_eq!(name("Show.S01E01.1080p.WEBRip.x264-GRP"), "WEBRip-1080p");
+        assert_eq!(name("Show.S01E01.1080p.BluRay.x264-GRP"), "Bluray-1080p");
+        assert_eq!(
+            name("Show.S01E01.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-GRP"),
+            "Bluray-1080p Remux"
+        );
+        let raw = catalog.by_id(QualityId(10)).unwrap();
+        assert_eq!(
+            (raw.parts.source, raw.parts.modifier),
+            (Source::Tv, Modifier::RawHd)
+        );
     }
 
     #[test]
