@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.5.0](https://github.com/amigo-labs/sofarr/compare/v1.4.1...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* **core:** verdicts for Dolby Vision and HDR10+ files (AC-03, AC-04) ([a90a06a](https://github.com/amigo-labs/sofarr/commit/a90a06a03a1ffa1be7b11d8b6cf05dbd21582a48))
+* **db:** remove a setting ([fb41e18](https://github.com/amigo-labs/sofarr/commit/fb41e18ba46e654eb6f88137c298b416dfec1065))
+* keep Dolby Vision profiles 5 and 8 when re-encoding ([5e3cc75](https://github.com/amigo-labs/sofarr/commit/5e3cc75b3c026289cf148f89a59fff510da9e219))
+* **mediainfo:** Dolby Vision profile of the video track (AC-01) ([e517769](https://github.com/amigo-labs/sofarr/commit/e51776990c5df23c50c7fdfd8028f961a37f746e))
+* provider access on the page Einstellungen (ui-api-keys) ([85b2564](https://github.com/amigo-labs/sofarr/commit/85b25640f24061cb45137640b5397dc14e34f6eb))
+* **server:** keep Dolby Vision profiles 5 and 8 when re-encoding (AC-05, AC-06, AC-08, AC-09, AC-11) ([e5c0e0a](https://github.com/amigo-labs/sofarr/commit/e5c0e0a99c0ec94d3f608494a11ff336654a91eb))
+* **server:** provider access saved in sofarr, sofarr.toml first (AC-02 .. AC-11, AC-14 .. AC-16) ([67e4a4e](https://github.com/amigo-labs/sofarr/commit/67e4a4edc387310dd6f02092730edf69812130f4))
+* **server:** read Dolby Vision files again until their profile is stored (AC-02, AC-12) ([de8094a](https://github.com/amigo-labs/sofarr/commit/de8094aed1bb77169fea228dac4a9d279aa74b3b))
+* **server:** UI types of the provider access ([9cb44bf](https://github.com/amigo-labs/sofarr/commit/9cb44bf4fdc1610fcca43253d1c33a84ef423231))
+* **ui:** page Einstellungen with the provider access (AC-01, AC-02, AC-06, AC-12) ([870e464](https://github.com/amigo-labs/sofarr/commit/870e464979113f59e14238d76b5cc08c63074d7e))
+* **ui:** reasons of dynamic HDR on the page Neu encodieren (AC-10) ([66a15bc](https://github.com/amigo-labs/sofarr/commit/66a15bc6a7158f0b60de5750ff9428bdae5e143b))
+
+
+### Bug Fixes
+
+* posters on an instance without DNS ([4a730c8](https://github.com/amigo-labs/sofarr/commit/4a730c87441ec8b26e644f77198cf78067f9b8c6))
+* **server:** leave an unreachable image provider alone for 5 minutes ([2522ce2](https://github.com/amigo-labs/sofarr/commit/2522ce29a5114dcf829adfd7669db4cd7b2da4f3))
+* **ui:** show the poster placeholder until the image has arrived ([a925b9f](https://github.com/amigo-labs/sofarr/commit/a925b9f84e9ec80a65ba9f5257d2454aedd02aaa))
+
 ## [1.4.1](https://github.com/amigo-labs/sofarr/compare/v1.4.0...v1.4.1) (2026-12-14)
 
 
