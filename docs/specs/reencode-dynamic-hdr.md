@@ -144,7 +144,7 @@ Terms used below:
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
+| AC-01 | `matroska::tests::dolby_vision_from_block_addition_mapping`, `matroska::tests::no_dolby_vision_profile_without_a_configuration_record` (`crates/sofarr-mediainfo/src/matroska/tests.rs`); `mp4::tests::moov_after_a_huge_mdat_is_reached_by_seeking` (`crates/sofarr-mediainfo/src/mp4/tests.rs`) | built |        |
 | AC-02 |      | open   |        |
 | AC-03 |      | open   |        |
 | AC-04 |      | open   |        |
