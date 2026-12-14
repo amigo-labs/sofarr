@@ -146,15 +146,15 @@ Terms used below:
 | ----- | ---- | ------ | ------ |
 | AC-01 | `matroska::tests::dolby_vision_from_block_addition_mapping`, `matroska::tests::no_dolby_vision_profile_without_a_configuration_record` (`crates/sofarr-mediainfo/src/matroska/tests.rs`); `mp4::tests::moov_after_a_huge_mdat_is_reached_by_seeking` (`crates/sofarr-mediainfo/src/mp4/tests.rs`) | built |        |
 | AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
+| AC-03 | `reencode::tests::dynamic_hdr_verdicts_come_in_their_order` (`crates/sofarr-core/src/reencode.rs`); `reencode::tests::dynamic_hdr_files_are_candidates_or_counted_by_their_reason` (`crates/sofarr-server/src/reencode/tests.rs`) | built |        |
+| AC-04 | `reencode::tests::a_fine_file_is_never_excluded_for_dynamic_hdr`, `reencode::tests::every_file_gets_the_first_verdict_that_applies` (`crates/sofarr-core/src/reencode.rs`) | built |        |
+| AC-05 | `reencode::run::tests::requests_are_refused_and_recorded` (a file far below every threshold, ffmpeg asked per attempt), `reencode::run::tests::dolby_vision_is_kept_through_the_encode` (`crates/sofarr-server/src/reencode/run/tests.rs`); `reencode::job::tests::job::a_refused_file_rests_and_the_round_goes_on` (`crates/sofarr-server/src/reencode/job/tests.rs`) | built |        |
+| AC-06 | `reencode::run::tests::dolby_vision_is_kept_through_the_encode` (`crates/sofarr-server/src/reencode/run/tests.rs`) | built |        |
 | AC-07 |      | dropped |       |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
+| AC-08 | `reencode::run::tests::dolby_vision_is_kept_through_the_encode` (profiles 5, 8.1, 8.2, 8.4 stored after `replaced`) (`crates/sofarr-server/src/reencode/run/tests.rs`) | built |        |
+| AC-09 | `reencode::tests::dynamic_hdr_files_are_candidates_or_counted_by_their_reason`, `reencode::tests::media_info_stored_before_the_profile_still_parses`, `reencode::tests::the_api_answers_the_same_in_shadow_and_live_mode_and_changes_nothing` (`crates/sofarr-server/src/reencode/tests.rs`); `reencode::ffmpeg::tests::dolby_vision_output_is_read_from_the_encoder_help` (`crates/sofarr-server/src/reencode/ffmpeg.rs`) | built |        |
+| AC-10 | `ui/src/lib/reencode/reencode.test.ts`: „names the reasons of dynamic HDR“; `ui/e2e/reencode-page.spec.ts` (left-out list) | built |        |
+| AC-11 | `config::tests::keep_dynamic_hdr_is_on_by_default_and_checked` (`crates/sofarr-server/src/config.rs`) | built |        |
 | AC-12 |      | open   |        |
 | AC-13 |      | open   |        |
 | AC-14 |      | open   |        |
@@ -170,3 +170,9 @@ Terms used below:
   `hdr10plus_tool` are not Alpine packages, and x265 takes an RPU file only on its own command
   line. The owner chose the tools and to split: this spec keeps profiles 5 and 8.x with ffmpeg
   alone, spec `reencode-dovi-tools` adds profile 7 and HDR10+. AC-07 (HDR10+ lock) moved there.
+- 2026-12-14 (build): A result that misses Dolby Vision fails with the reason of AC-06 alone,
+  without the "Ergebnis unbrauchbar: " prefix of the other checks, because the spec names the
+  exact text. The core's `VideoFacts` carries its own `DolbyVisionProfile`, because
+  `sofarr-core` must not depend on `sofarr-mediainfo` (D22). The rule's and the attempt's
+  tests were written against the new interface and proved red by disabling the new check
+  (`hdr.exclusion`, the Dolby Vision part of `check_result`) before it was turned back on.
