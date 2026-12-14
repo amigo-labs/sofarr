@@ -185,3 +185,86 @@ fn reading_a_file_reads_at_most_the_limit_from_the_underlying_reader() {
         reader.read
     );
 }
+
+/// Rewrites the stored media info of `file` as `change` says, keeping size and time.
+async fn rewrite(
+    app: &crate::app::App,
+    file: FileRef,
+    change: impl FnOnce(&mut sofarr_mediainfo::Video),
+) {
+    let mut stored = app
+        .db
+        .media_info(file)
+        .await
+        .expect("read")
+        .expect("stored");
+    let mut info = media::parse(&stored).expect("parse");
+    change(info.video.as_mut().expect("video"));
+    stored.info = serde_json::to_string(&info).expect("json");
+    app.db
+        .put_media_info(file, &stored, jiff::Timestamp::now())
+        .await
+        .expect("store");
+}
+
+#[tokio::test]
+async fn dolby_vision_without_a_profile_is_read_again() {
+    // Spec reencode-dynamic-hdr AC-02: media info stored before the profile existed.
+    let root = dir("dolby-vision-profile");
+    let app = app(Library::Movies, "").await;
+    let path = root.join("film.mkv");
+    std::fs::write(&path, mkv(Some(("A_EAC3", 6, "ger")))).expect("file");
+    let file = FileRef::Movie(place(&app, 101, &root, "film.mkv").await);
+    assert!(media::refresh(&app.db, file, &path).await.expect("first"));
+
+    // Dolby Vision with its profile stored: unchanged, not read again.
+    rewrite(&app, file, |video| {
+        video.dynamic_range.dolby_vision = true;
+        video.dolby_vision = Some(sofarr_mediainfo::DolbyVision {
+            profile: 8,
+            compatibility: 1,
+        });
+    })
+    .await;
+    assert!(
+        !media::refresh(&app.db, file, &path)
+            .await
+            .expect("with profile")
+    );
+
+    // Dolby Vision without a profile: read again although the file is unchanged ...
+    rewrite(&app, file, |video| video.dolby_vision = None).await;
+    assert!(
+        media::refresh(&app.db, file, &path)
+            .await
+            .expect("without profile")
+    );
+    // ... and then stored as the file is (here without Dolby Vision), so not again.
+    let info = stored(&app, file).await.expect("stored");
+    assert!(!info.video.expect("video").dynamic_range.dolby_vision);
+    assert!(!media::refresh(&app.db, file, &path).await.expect("current"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn the_disk_scan_reads_dolby_vision_without_a_profile_in_both_modes() {
+    // Spec reencode-dynamic-hdr AC-02, AC-12.
+    for mode in ["shadow", "live"] {
+        let root = dir(&format!("dolby-vision-scan-{mode}"));
+        let app = app(
+            Library::Movies,
+            &format!("[automation]\nmode = \"{mode}\"\n"),
+        )
+        .await;
+        let path = root.join("film.mkv");
+        std::fs::write(&path, mkv(Some(("A_EAC3", 6, "ger")))).expect("file");
+        let file = FileRef::Movie(place(&app, 101, &root, "film.mkv").await);
+        assert!(media::refresh(&app.db, file, &path).await.expect("first"));
+        rewrite(&app, file, |video| video.dynamic_range.dolby_vision = true).await;
+        let (scan, _) = app.rescan().await.expect("scan");
+        assert_eq!(scan.expect("movies").media_read, 1, "{mode}");
+        let (scan, _) = app.rescan().await.expect("scan");
+        assert_eq!(scan.expect("movies").media_read, 0, "{mode}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

@@ -161,7 +161,8 @@ pub enum RoundEnd {
 /// The due files now, from the database alone (AC-10).
 pub async fn due_files(app: &App, now: Timestamp) -> anyhow::Result<Vec<Candidate>> {
     let thresholds = app.config.reencode.thresholds();
-    let list = super::candidates(&app.db, &thresholds).await?;
+    let hdr = super::dynamic_hdr(app).await;
+    let list = super::candidates(&app.db, &thresholds, hdr).await?;
     let attempts = app.db.all_reencodes().await?;
     let excluded: HashSet<FileRef> = app.db.reencode_exclusions().await?.into_iter().collect();
     Ok(due(&list.candidates, &attempts, &excluded, now)

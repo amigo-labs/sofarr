@@ -2,16 +2,20 @@
 //! candidate list for the API and the CLI. Read-only: it works on the stored media info
 //! and never opens a library file.
 
-use std::{collections::HashMap, fmt::Write as _, path::Path};
+use std::{collections::HashMap, fmt::Write as _, path::Path, sync::Arc};
 
 use axum::{Json, extract::State};
 use serde::Serialize;
 use sofarr_core::reencode::{
-    DurationSource, Exclusion, FileFacts, MB, Thresholds, Verdict, VideoFacts, judge,
+    DolbyVisionProfile, DurationSource, DynamicHdr, Exclusion, FileFacts, MB, Thresholds, Verdict,
+    VideoFacts, judge,
 };
 use sofarr_db::{Db, FileRef, StoredMediaInfo};
 
-use crate::{api::ApiError, app::SharedApp};
+use crate::{
+    api::ApiError,
+    app::{App, SharedApp},
+};
 
 pub mod audio;
 pub mod encode;
@@ -56,7 +60,13 @@ pub struct Excluded {
     pub no_media_info: usize,
     pub resolution_off: usize,
     pub unknown_duration: usize,
+    /// Dynamic HDR while `keep_dynamic_hdr` is off.
     pub dynamic_metadata: usize,
+    pub hdr10_plus: usize,
+    pub unknown_profile: usize,
+    /// Every unsupported Dolby Vision profile together.
+    pub unsupported_profile: usize,
+    pub no_dolby_vision_encoder: usize,
 }
 
 /// The candidate list, largest file first, with the summary of all library files.
@@ -70,13 +80,55 @@ pub struct Candidates {
     pub excluded: Excluded,
 }
 
-/// The German reason of an exclusion.
-pub fn reason(exclusion: Exclusion) -> &'static str {
+/// The German reason of an exclusion, for one file.
+pub fn reason(exclusion: Exclusion) -> String {
+    match exclusion {
+        Exclusion::UnsupportedProfile(profile) => {
+            format!("Dolby-Vision-Profil {profile} wird nicht unterstützt")
+        }
+        other => summary_reason(other).to_owned(),
+    }
+}
+
+/// The German reason of an exclusion in a summary: every unsupported profile together.
+pub fn summary_reason(exclusion: Exclusion) -> &'static str {
     match exclusion {
         Exclusion::NoMediaInfo => "keine Media-Infos",
         Exclusion::ResolutionOff => "Auflösung ausgeschaltet",
         Exclusion::UnknownDuration => "Laufzeit unbekannt",
         Exclusion::DynamicMetadata => "Dolby Vision/HDR10+ würde verloren gehen",
+        Exclusion::Hdr10Plus => "HDR10+ wird noch nicht unterstützt",
+        Exclusion::UnknownProfile => "Dolby-Vision-Profil unbekannt",
+        Exclusion::UnsupportedProfile(_) => "Dolby-Vision-Profil wird nicht unterstützt",
+        Exclusion::NoDolbyVisionEncoder => "ffmpeg kann Dolby Vision nicht übernehmen",
+    }
+}
+
+/// The rule's view of a video track (spec reencode-rule, reencode-dynamic-hdr).
+pub fn video_facts(video: &sofarr_mediainfo::Video) -> Option<VideoFacts> {
+    let range = video.dynamic_range;
+    Some(VideoFacts {
+        width: video.width?,
+        height: video.height?,
+        dolby_vision: range.dolby_vision.then(|| {
+            video.dolby_vision.map(|dv| DolbyVisionProfile {
+                profile: dv.profile,
+                compatibility: dv.compatibility,
+            })
+        }),
+        hdr10_plus: range.hdr10_plus,
+    })
+}
+
+/// The switch and what the installed ffmpeg can do, asked now (spec reencode-dynamic-hdr).
+pub async fn dynamic_hdr(app: &App) -> DynamicHdr {
+    let encoder = Arc::clone(&run::tools(app).encoder);
+    let dolby_vision_capable = tokio::task::spawn_blocking(move || encoder.dolby_vision())
+        .await
+        .unwrap_or(false);
+    DynamicHdr {
+        keep: app.config.reencode.keep_dynamic_hdr,
+        dolby_vision_capable,
     }
 }
 
@@ -102,23 +154,22 @@ fn join(folder: &str, relative_path: &str) -> String {
 
 impl Candidates {
     /// Judges one library file and counts it.
-    fn add(&mut self, entry: Entry, stored: Option<&StoredMediaInfo>, thresholds: &Thresholds) {
+    fn add(
+        &mut self,
+        entry: Entry,
+        stored: Option<&StoredMediaInfo>,
+        thresholds: &Thresholds,
+        hdr: DynamicHdr,
+    ) {
         let info = stored.and_then(crate::media::parse);
         let video = info.as_ref().and_then(|info| info.video.as_ref());
         let facts = FileFacts {
             size: stored.map_or(0, |stored| stored.size),
-            video: video.and_then(|video| {
-                Some(VideoFacts {
-                    width: video.width?,
-                    height: video.height?,
-                    dynamic_metadata: video.dynamic_range.dolby_vision
-                        || video.dynamic_range.hdr10_plus,
-                })
-            }),
+            video: video.and_then(video_facts),
             header_ms: info.as_ref().and_then(|info| info.duration_ms),
             metadata_minutes: entry.metadata_minutes,
         };
-        let measure = match judge(&facts, thresholds) {
+        let measure = match judge(&facts, thresholds, hdr) {
             Verdict::Candidate(measure) => measure,
             Verdict::Fine(_) => {
                 self.fine += 1;
@@ -130,6 +181,10 @@ impl Candidates {
                     Exclusion::ResolutionOff => &mut self.excluded.resolution_off,
                     Exclusion::UnknownDuration => &mut self.excluded.unknown_duration,
                     Exclusion::DynamicMetadata => &mut self.excluded.dynamic_metadata,
+                    Exclusion::Hdr10Plus => &mut self.excluded.hdr10_plus,
+                    Exclusion::UnknownProfile => &mut self.excluded.unknown_profile,
+                    Exclusion::UnsupportedProfile(_) => &mut self.excluded.unsupported_profile,
+                    Exclusion::NoDolbyVisionEncoder => &mut self.excluded.no_dolby_vision_encoder,
                 };
                 *count += 1;
                 return;
@@ -169,7 +224,11 @@ struct EpisodeFile {
 
 /// Judges every library file by the stored data: the candidates largest first (equal
 /// sizes by path), everything else counted.
-pub async fn candidates(db: &Db, thresholds: &Thresholds) -> anyhow::Result<Candidates> {
+pub async fn candidates(
+    db: &Db,
+    thresholds: &Thresholds,
+    hdr: DynamicHdr,
+) -> anyhow::Result<Candidates> {
     let stored: HashMap<FileRef, StoredMediaInfo> =
         db.all_media_info().await?.into_iter().collect();
     let mut list = Candidates::default();
@@ -188,7 +247,12 @@ pub async fn candidates(db: &Db, thresholds: &Thresholds) -> anyhow::Result<Cand
             path: join(&movie.path, &file.relative_path),
             metadata_minutes: movie.runtime_minutes,
         };
-        list.add(entry, stored.get(&FileRef::Movie(movie.id)), thresholds);
+        list.add(
+            entry,
+            stored.get(&FileRef::Movie(movie.id)),
+            thresholds,
+            hdr,
+        );
     }
 
     let mut files: Vec<(i64, EpisodeFile)> = Vec::new();
@@ -237,7 +301,12 @@ pub async fn candidates(db: &Db, thresholds: &Thresholds) -> anyhow::Result<Cand
             path: join(&show.data.path, &file.relative_path),
             metadata_minutes: show.data.runtime_minutes.saturating_mul(episodes),
         };
-        list.add(entry, stored.get(&FileRef::Episode(file_id)), thresholds);
+        list.add(
+            entry,
+            stored.get(&FileRef::Episode(file_id)),
+            thresholds,
+            hdr,
+        );
     }
 
     list.candidates
@@ -285,9 +354,22 @@ pub fn report(list: &Candidates) -> String {
         (list.excluded.resolution_off, Exclusion::ResolutionOff),
         (list.excluded.unknown_duration, Exclusion::UnknownDuration),
         (list.excluded.dynamic_metadata, Exclusion::DynamicMetadata),
+        (list.excluded.hdr10_plus, Exclusion::Hdr10Plus),
+        (list.excluded.unknown_profile, Exclusion::UnknownProfile),
+        (
+            list.excluded.unsupported_profile,
+            Exclusion::UnsupportedProfile(DolbyVisionProfile {
+                profile: 0,
+                compatibility: 0,
+            }),
+        ),
+        (
+            list.excluded.no_dolby_vision_encoder,
+            Exclusion::NoDolbyVisionEncoder,
+        ),
     ] {
         if count > 0 {
-            let _ = writeln!(out, "{count} × {}", reason(exclusion));
+            let _ = writeln!(out, "{count} × {}", summary_reason(exclusion));
         }
     }
     out
@@ -296,5 +378,6 @@ pub fn report(list: &Candidates) -> String {
 /// `GET /api/reencode/candidates`.
 pub async fn api(State(app): State<SharedApp>) -> Result<Json<Candidates>, ApiError> {
     let thresholds = app.config.reencode.thresholds();
-    Ok(Json(candidates(&app.db, &thresholds).await?))
+    let hdr = dynamic_hdr(&app).await;
+    Ok(Json(candidates(&app.db, &thresholds, hdr).await?))
 }

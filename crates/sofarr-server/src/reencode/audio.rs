@@ -85,6 +85,7 @@ mod tests {
                 width: Some(3840),
                 height: Some(2160),
                 dynamic_range: DynamicRange::default(),
+                dolby_vision: None,
             }),
             audio,
             subtitles: Vec::new(),

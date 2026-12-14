@@ -100,6 +100,10 @@ export function exclusionTexts(excluded: RuleExclusions): string[] {
     [excluded.resolution_off, 'Auflösung ausgeschaltet'],
     [excluded.unknown_duration, 'Laufzeit unbekannt'],
     [excluded.dynamic_metadata, 'Dolby Vision/HDR10+ würde verloren gehen'],
+    [excluded.hdr10_plus, 'HDR10+ wird noch nicht unterstützt'],
+    [excluded.unknown_profile, 'Dolby-Vision-Profil unbekannt'],
+    [excluded.unsupported_profile, 'Dolby-Vision-Profil wird nicht unterstützt'],
+    [excluded.no_dolby_vision_encoder, 'ffmpeg kann Dolby Vision nicht übernehmen'],
   ];
   return reasons.filter(([n]) => n > 0).map(([n, reason]) => `${n} × ${reason}`);
 }

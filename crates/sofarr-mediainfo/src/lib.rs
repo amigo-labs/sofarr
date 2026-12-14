@@ -65,6 +65,24 @@ pub struct DynamicRange {
     pub dolby_vision: bool,
 }
 
+/// The Dolby Vision profile of a video track's configuration record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct DolbyVision {
+    pub profile: u8,
+    /// The base-layer signal compatibility id (`dv_bl_signal_compatibility_id`).
+    pub compatibility: u8,
+}
+
+/// `{profile}.{compatibility}` (`8.1`, `7.6`), the profile alone for compatibility 0 (`5`).
+impl std::fmt::Display for DolbyVision {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.compatibility {
+            0 => write!(f, "{}", self.profile),
+            id => write!(f, "{}.{id}", self.profile),
+        }
+    }
+}
+
 /// The first video track in file order.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Video {
@@ -73,6 +91,10 @@ pub struct Video {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub dynamic_range: DynamicRange,
+    /// The profile of the Dolby Vision configuration record; `None` without one (also for
+    /// media info stored before sofarr read it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dolby_vision: Option<DolbyVision>,
 }
 
 /// One audio track.

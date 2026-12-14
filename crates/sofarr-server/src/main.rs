@@ -525,7 +525,8 @@ async fn run_command(config: Config, command: Command) -> anyhow::Result<()> {
         }
         Command::ReencodeCandidates => {
             let thresholds = app.config.reencode.thresholds();
-            let list = reencode::candidates(&app.db, &thresholds).await?;
+            let hdr = reencode::dynamic_hdr(&app).await;
+            let list = reencode::candidates(&app.db, &thresholds, hdr).await?;
             print!("{}", reencode::report(&list));
         }
         Command::Rescan => {

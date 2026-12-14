@@ -149,6 +149,10 @@ impl Draft {
             width: self.width,
             height: self.height,
             dynamic_range,
+            dolby_vision: self.dv.map(|dv| crate::DolbyVision {
+                profile: dv.profile,
+                compatibility: dv.compatibility,
+            }),
         }
     }
 }

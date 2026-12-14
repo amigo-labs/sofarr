@@ -126,6 +126,7 @@ mod tests {
             width: None,
             height: None,
             dynamic_range: DynamicRange::default(),
+            dolby_vision: None,
         }
     }
 

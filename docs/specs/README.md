@@ -10,7 +10,7 @@ Two kinds of spec live here (`AGENTS.md`, "Spec-driven workflow"):
 
 ## Order
 
-Phase 6 "operations and comfort" and after (decisions D13–D33). All specs are written and committed;
+Phase 6 "operations and comfort" and after (decisions D13–D35). All specs are written and committed;
 the next step for each is `/spec-build <name>`, then `/spec-check <name>`. The order is binding
 because later specs build on earlier ones.
 
@@ -54,6 +54,8 @@ because later specs build on earlier ones.
 | 36 | [ui-cinema-home](ui-cinema-home.md) | M | ui-cinema-tiles | Cinema look 4: rows „Demnächst“, „Zuletzt hinzugefügt“, „Fehlt noch“ on the overview (D34) | done |
 | 37 | [ui-cinema-library-rows](ui-cinema-library-rows.md) | M | ui-cinema-home | Cinema look 5: rows above the full movie and series lists while no search or filter is set (D34) | done |
 | 38 | [ui-cinema-shell](ui-cinema-shell.md) | M | ui-cinema-library-rows | Cinema look 6: theme switch removed and always dark, quieter sidebar, borderless boxes, flat month grid, posters in the week view (D34); revises amigo-theme, ui-shell-redesign, web-ui-shell, ui-detail-boxes AC-02, ui-calendar AC-01 | `/spec-build ui-cinema-shell` |
+| 39 | [reencode-dynamic-hdr](reencode-dynamic-hdr.md) | M | reencode-file, reencode-job, ui-reencode | Re-encoding 6: Dolby Vision profile in the media info, profiles 5 and 8.x kept through the encode with the image's ffmpeg, new exclusion reasons, `[reencode] keep_dynamic_hdr` (D35); revises reencode-rule "Verdict" item 5, reencode-file "Good result" and AC-10 | `/spec-build reencode-dynamic-hdr` |
+| 40 | reencode-dovi-tools (not yet written) | L | reencode-dynamic-hdr | Re-encoding 7: Dolby Vision profile 7 as 8.1 and HDR10+ with `dovi_tool`/`hdr10plus_tool` built into the image; extract, encode, inject, mux (D35) | `/spec reencode-dovi-tools` |
 
 Large specs (L) are split while being written when they need more than a few sessions
 (as `web-ui` became `web-ui-shell` and `web-ui-library`, and `imdb-ratings` left `discover`).

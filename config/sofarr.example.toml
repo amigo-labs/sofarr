@@ -155,3 +155,6 @@ enabled = false                 # true schaltet den Job ein (nur im Live-Mode)
 # wegen DTS:X) und Atmos bleiben, wie sie sind. Ein HEVC-Video wird dann nur kopiert.
 convert_lossless_audio = true
 audio_bitrate_kbps = 640        # 384, 448, 640, 768 oder 1024; Stereo bekommt 256
+# Dolby Vision (Profil 5 und 8.x) bleibt beim Encodieren erhalten; Dateien mit Profil 7 oder
+# HDR10+ bleiben vorerst unangetastet. false lässt alle Dateien mit Dolby Vision/HDR10+ aus.
+keep_dynamic_hdr = true
