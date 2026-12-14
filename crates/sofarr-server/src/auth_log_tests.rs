@@ -42,7 +42,11 @@ impl Captured {
             .with_ansi(false)
             .with_writer(move || writer.clone())
             .finish();
-        tracing::subscriber::set_default(subscriber)
+        let guard = tracing::subscriber::set_default(subscriber);
+        // A log site first reached by a parallel test without a capture can be cached as
+        // off; asking every site again makes this capture see it.
+        tracing::callsite::rebuild_interest_cache();
+        guard
     }
 }
 
