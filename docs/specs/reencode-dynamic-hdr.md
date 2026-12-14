@@ -145,7 +145,7 @@ Terms used below:
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 | `matroska::tests::dolby_vision_from_block_addition_mapping`, `matroska::tests::no_dolby_vision_profile_without_a_configuration_record` (`crates/sofarr-mediainfo/src/matroska/tests.rs`); `mp4::tests::moov_after_a_huge_mdat_is_reached_by_seeking` (`crates/sofarr-mediainfo/src/mp4/tests.rs`) | built |        |
-| AC-02 |      | open   |        |
+| AC-02 | `media_refresh_tests::dolby_vision_without_a_profile_is_read_again`, `media_refresh_tests::the_disk_scan_reads_dolby_vision_without_a_profile_in_both_modes` (`crates/sofarr-server/src/media_refresh_tests.rs`) | built |        |
 | AC-03 | `reencode::tests::dynamic_hdr_verdicts_come_in_their_order` (`crates/sofarr-core/src/reencode.rs`); `reencode::tests::dynamic_hdr_files_are_candidates_or_counted_by_their_reason` (`crates/sofarr-server/src/reencode/tests.rs`) | built |        |
 | AC-04 | `reencode::tests::a_fine_file_is_never_excluded_for_dynamic_hdr`, `reencode::tests::every_file_gets_the_first_verdict_that_applies` (`crates/sofarr-core/src/reencode.rs`) | built |        |
 | AC-05 | `reencode::run::tests::requests_are_refused_and_recorded` (a file far below every threshold, ffmpeg asked per attempt), `reencode::run::tests::dolby_vision_is_kept_through_the_encode` (`crates/sofarr-server/src/reencode/run/tests.rs`); `reencode::job::tests::job::a_refused_file_rests_and_the_round_goes_on` (`crates/sofarr-server/src/reencode/job/tests.rs`) | built |        |
@@ -155,7 +155,7 @@ Terms used below:
 | AC-09 | `reencode::tests::dynamic_hdr_files_are_candidates_or_counted_by_their_reason`, `reencode::tests::media_info_stored_before_the_profile_still_parses`, `reencode::tests::the_api_answers_the_same_in_shadow_and_live_mode_and_changes_nothing` (`crates/sofarr-server/src/reencode/tests.rs`); `reencode::ffmpeg::tests::dolby_vision_output_is_read_from_the_encoder_help` (`crates/sofarr-server/src/reencode/ffmpeg.rs`) | built |        |
 | AC-10 | `ui/src/lib/reencode/reencode.test.ts`: „names the reasons of dynamic HDR“; `ui/e2e/reencode-page.spec.ts` (left-out list) | built |        |
 | AC-11 | `config::tests::keep_dynamic_hdr_is_on_by_default_and_checked` (`crates/sofarr-server/src/config.rs`) | built |        |
-| AC-12 |      | open   |        |
+| AC-12 | `media_refresh_tests::the_disk_scan_reads_dolby_vision_without_a_profile_in_both_modes` (`crates/sofarr-server/src/media_refresh_tests.rs`); `reencode::tests::the_api_answers_the_same_in_shadow_and_live_mode_and_changes_nothing` (`crates/sofarr-server/src/reencode/tests.rs`); `reencode::run::tests::shadow_mode_encodes_nothing` (`crates/sofarr-server/src/reencode/run/tests.rs`) | built |        |
 | AC-13 |      | open   |        |
 | AC-14 |      | open   |        |
 
