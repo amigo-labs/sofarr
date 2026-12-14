@@ -50,7 +50,16 @@ const PAGE: ReencodePage = {
   saved_bytes: 50 * GB,
   count: 2,
   total_size: 70 * GB,
-  excluded: { no_media_info: 1, resolution_off: 0, unknown_duration: 3, dynamic_metadata: 0 },
+  excluded: {
+    no_media_info: 1,
+    resolution_off: 0,
+    unknown_duration: 3,
+    dynamic_metadata: 0,
+    hdr10_plus: 0,
+    unknown_profile: 0,
+    unsupported_profile: 2,
+    no_dolby_vision_encoder: 0,
+  },
   candidates: [HEAT, ISLAND],
   history: [
     {
@@ -119,6 +128,8 @@ test.describe('page "Neu encodieren" (ui-reencode)', () => {
     await expect(page.getByTestId('left-out')).toHaveText([
       '1 × keine Media-Infos',
       '3 × Laufzeit unbekannt',
+      // Spec reencode-dynamic-hdr AC-10.
+      '2 × Dolby-Vision-Profil wird nicht unterstützt',
     ]);
     const heat = row(page, 'Heat (1995)');
     await expect(heat.getByRole('link', { name: 'Heat (1995)' })).toHaveAttribute(

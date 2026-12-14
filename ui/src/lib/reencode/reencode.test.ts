@@ -97,8 +97,33 @@ describe('re-encode page texts (ui-reencode AC-02, AC-03, AC-06)', () => {
         resolution_off: 0,
         unknown_duration: 1,
         dynamic_metadata: 0,
+        hdr10_plus: 0,
+        unknown_profile: 0,
+        unsupported_profile: 0,
+        no_dolby_vision_encoder: 0,
       }),
     ).toEqual(['2 × keine Media-Infos', '1 × Laufzeit unbekannt']);
+  });
+
+  it('names the reasons of dynamic HDR (spec reencode-dynamic-hdr AC-10)', () => {
+    expect(
+      exclusionTexts({
+        no_media_info: 0,
+        resolution_off: 0,
+        unknown_duration: 0,
+        dynamic_metadata: 1,
+        hdr10_plus: 2,
+        unknown_profile: 3,
+        unsupported_profile: 4,
+        no_dolby_vision_encoder: 5,
+      }),
+    ).toEqual([
+      '1 × Dolby Vision/HDR10+ würde verloren gehen',
+      '2 × HDR10+ wird noch nicht unterstützt',
+      '3 × Dolby-Vision-Profil unbekannt',
+      '4 × Dolby-Vision-Profil wird nicht unterstützt',
+      '5 × ffmpeg kann Dolby Vision nicht übernehmen',
+    ]);
   });
 
   it('name a candidate by its movie or first episode, and link its page', () => {

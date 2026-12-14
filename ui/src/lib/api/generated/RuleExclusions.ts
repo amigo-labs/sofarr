@@ -3,4 +3,4 @@
 /**
  * The excluded library files of `reencode-rule`, by reason.
  */
-export type RuleExclusions = { no_media_info: number, resolution_off: number, unknown_duration: number, dynamic_metadata: number, };
+export type RuleExclusions = { no_media_info: number, resolution_off: number, unknown_duration: number, dynamic_metadata: number, hdr10_plus: number, unknown_profile: number, unsupported_profile: number, no_dolby_vision_encoder: number, };
