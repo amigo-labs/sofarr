@@ -276,6 +276,15 @@ impl Db {
         Ok(())
     }
 
+    /// Deletes a setting; a missing one is no error.
+    pub async fn remove_setting(&self, key: &str) -> Result<()> {
+        sqlx::query("DELETE FROM settings WHERE key = ?")
+            .bind(key)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn setting(&self, key: &str) -> Result<Option<Value>> {
         let row: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = ?")
             .bind(key)
