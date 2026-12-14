@@ -156,18 +156,18 @@ Terms used below:
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 | `access_tests::a_valid_access_is_stored_and_used_at_once`, `a_refused_access_is_not_stored_and_an_unreachable_one_is`, `empty_secrets_keep_stored_values_and_the_pin_has_its_own_removal` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-01 | `ui/e2e/settings-access.spec.ts`: „each box shows its source, the secrets masked and the last check (AC-01, AC-04)“; `ui/src/lib/settings/access.test.ts`: „provider access texts“; `access_tests::a_valid_access_is_stored_and_used_at_once` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-02 | `access_tests::a_valid_access_is_stored_and_used_at_once`, `a_refused_access_is_not_stored_and_an_unreachable_one_is`, `empty_secrets_keep_stored_values_and_the_pin_has_its_own_removal` (`crates/sofarr-server/src/access_tests.rs`); `ui/e2e/settings-access.spec.ts`: „saving sends only filled fields …“, „a refused save shows the German message“ | built |        |
 | AC-03 | `access_tests::a_valid_access_is_stored_and_used_at_once` (TMDB client, discover status, import lists, TVDB client, subtitles), `a_removed_access_is_gone_at_once` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-04 | `access_tests::a_file_section_wins_and_is_locked` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-05 | `access_tests::a_removed_access_is_gone_at_once` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
-| AC-06 | `access_tests::only_the_reveal_carries_a_secret` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-06 | `access_tests::only_the_reveal_carries_a_secret` (`crates/sofarr-server/src/access_tests.rs`); `ui/e2e/settings-access.spec.ts`: „a secret is shown in full on request“ | built |        |
 | AC-07 | `access_tests::a_check_on_request_stores_its_result_only` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-08 | `access_tests::incomplete_or_malformed_saves_ask_no_provider` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-09 | `auth_tests::provider_access_needs_a_credential` (`crates/sofarr-server/src/auth_tests.rs`); `access_tests::secrets_never_reach_the_log` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-10 | `access_tests::shadow_mode_works_like_live_mode` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-11 | `access_tests::a_backup_carries_the_saved_access` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
-| AC-12 |      | open   |        |
+| AC-12 | `ui/e2e/settings-access.spec.ts`: „meets WCAG 2.1 AA in every state at 1440 px / 360 px (AC-12)“ | built |        |
 | AC-13 |      | open   |        |
 | AC-14 | `access_tests::requests_that_do_not_fit_are_answered_in_german` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-15 | `access_tests::saves_of_one_provider_do_not_mix` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
@@ -196,3 +196,6 @@ Terms used below:
   breaking the precedence, storing a refused access and leaking a whole key, each of which
   turned them red. The backup test uses a database file, because the in-memory test database
   is not copied by `VACUUM INTO`.
+- 2026-12-14 (build): The page's boxes keep their state in the page; a save, check or removal
+  replaces its box with the answer, without reloading the page. The e2e tests drive the page
+  with answers of the API (`page.route`), like the other management pages.
