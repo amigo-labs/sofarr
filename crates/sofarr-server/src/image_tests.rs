@@ -289,9 +289,9 @@ async fn unreachable() -> (Arc<std::sync::atomic::AtomicUsize>, SocketAddr) {
 #[tokio::test]
 async fn an_unreachable_provider_is_not_asked_again_for_a_while() {
     // Spec web-ui-library AC-21: with the provider out of reach (no DNS in the container),
-    // uncached posters are answered at once instead of each waiting for a timeout.
-    let log = Captured::default();
-    let _guard = log.install();
+    // uncached posters are answered at once instead of each waiting for a timeout. The
+    // single warning is `images::tests::an_unreachable_host_is_warned_about_once_per_pause`:
+    // a log capture is not reliable for a site parallel tests reach too.
     let (accepted, addr) = unreachable().await;
     let root = temp("unreachable");
     let (app, id) = movie_app(addr, root.join("cache")).await;
@@ -303,11 +303,6 @@ async fn an_unreachable_provider_is_not_asked_again_for_a_while() {
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     let tried = accepted.load(std::sync::atomic::Ordering::SeqCst);
     assert!(tried >= 1, "the first request tries the provider");
-    assert!(
-        log.text().contains("image provider unreachable"),
-        "{}",
-        log.text()
-    );
     for path in [list.clone(), format!("/api/images/movie/{id}/detail")] {
         let (status, _, _) = image(&http, &path).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
@@ -317,11 +312,6 @@ async fn an_unreachable_provider_is_not_asked_again_for_a_while() {
         accepted.load(std::sync::atomic::Ordering::SeqCst),
         tried,
         "not asked again within the pause"
-    );
-    assert_eq!(
-        log.text().matches("image provider unreachable").count(),
-        1,
-        "warned once"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

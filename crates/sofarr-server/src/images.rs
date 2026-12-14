@@ -81,15 +81,8 @@ impl Images {
 
     /// Notes that the host of `url` cannot be reached; warns when it was reachable before.
     fn note_unreachable(&self, url: &str, error: reqwest::Error) {
-        let Ok(mut unreachable) = self.unreachable.lock() else {
-            return;
-        };
         let host = host(url);
-        let known = unreachable
-            .get(host)
-            .is_some_and(|since| since.elapsed() < self.pause);
-        unreachable.insert(host.to_owned(), std::time::Instant::now());
-        if !known {
+        if self.mark_unreachable(host) {
             tracing::warn!(
                 host,
                 error = %error.without_url(),
@@ -97,6 +90,19 @@ impl Images {
                 "image provider unreachable; uncached images are not asked for during the pause"
             );
         }
+    }
+
+    /// Records `host` as unreachable from now; `true` when it was not within a pause before
+    /// (then sofarr warns once).
+    fn mark_unreachable(&self, host: &str) -> bool {
+        let Ok(mut unreachable) = self.unreachable.lock() else {
+            return false;
+        };
+        let known = unreachable
+            .get(host)
+            .is_some_and(|since| since.elapsed() < self.pause);
+        unreachable.insert(host.to_owned(), std::time::Instant::now());
+        !known
     }
 
     /// Forgets that the host of `url` could not be reached.
@@ -385,6 +391,37 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn an_unreachable_host_is_warned_about_once_per_pause() {
+        // Spec web-ui-library AC-25: one warning, then quiet until the pause is over or the
+        // host answers again.
+        let mut images = Images::new(FsPath::new("data/sofarr.db"));
+        let tmdb = "https://image.tmdb.org/t/p/w342/a.jpg";
+        assert_eq!(host(tmdb), "image.tmdb.org");
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "first failure warns"
+        );
+        assert!(
+            !images.mark_unreachable("image.tmdb.org"),
+            "within the pause: quiet"
+        );
+        assert!(images.paused(tmdb));
+        assert!(!images.paused("https://artworks.thetvdb.com/banners/a.jpg"));
+        images.note_reachable(tmdb);
+        assert!(!images.paused(tmdb));
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "answered meanwhile: warns again"
+        );
+        images.pause = std::time::Duration::ZERO;
+        assert!(!images.paused(tmdb), "the pause is over");
+        assert!(
+            images.mark_unreachable("image.tmdb.org"),
+            "after the pause: warns again"
+        );
+    }
 
     #[test]
     fn provider_paths_from_urls() {
