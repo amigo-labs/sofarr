@@ -117,7 +117,8 @@ pub async fn store_moved(
 
 /// Reads and stores a library file's media info unless it is current: an unchanged
 /// file (same size and modification time) is not read again, except one that was
-/// `unreadable`. Returns whether it was read.
+/// `unreadable` or that shows Dolby Vision without a profile (stored before sofarr read
+/// the profile, spec reencode-dynamic-hdr AC-02). Returns whether it was read.
 pub async fn refresh(db: &Db, file: FileRef, path: &Path) -> anyhow::Result<bool> {
     refresh_with(db, file, path, read).await
 }
@@ -152,8 +153,19 @@ where
         }
     };
     if let Some(stored) = db.media_info(file).await? {
-        let unreadable = parse(&stored).is_some_and(|m| m.status == ReadStatus::Unreadable);
-        if !unreadable && stored.size == meta.len() && stored.modified == modified(&meta) {
+        let info = parse(&stored);
+        let unreadable = info
+            .as_ref()
+            .is_some_and(|m| m.status == ReadStatus::Unreadable);
+        let without_profile = info
+            .as_ref()
+            .and_then(|m| m.video.as_ref())
+            .is_some_and(|v| v.dynamic_range.dolby_vision && v.dolby_vision.is_none());
+        if !unreadable
+            && !without_profile
+            && stored.size == meta.len()
+            && stored.modified == modified(&meta)
+        {
             return Ok(false);
         }
     }
