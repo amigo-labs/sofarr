@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/amigo-labs/sofarr/compare/v1.4.0...v1.4.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **core:** read Sonarr's quality definitions ([959b199](https://github.com/amigo-labs/sofarr/commit/959b1995fa0f2070953debb00cbe5f28872ccf4b))
+* **core:** read Sonarr's quality definitions ([6576805](https://github.com/amigo-labs/sofarr/commit/6576805ea50acbfdf5a730691594f2942b58d277))
+
 ## [1.4.0](https://github.com/amigo-labs/amigo-sofarr/compare/v1.3.0...v1.4.0) (2026-11-23)
 
 
