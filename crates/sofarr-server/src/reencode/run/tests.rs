@@ -44,6 +44,7 @@ pub(crate) fn info(container: Container, codec: &str) -> MediaInfo {
             width: Some(1920),
             height: Some(1080),
             dynamic_range: DynamicRange::default(),
+            dolby_vision: None,
         }),
         audio: vec![audio("ger"), audio("eng")],
         subtitles: vec![Subtitle {

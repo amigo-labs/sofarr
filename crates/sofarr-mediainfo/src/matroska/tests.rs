@@ -1,7 +1,9 @@
 use std::io::Cursor;
 
 use crate::testkit::*;
-use crate::{Audio, Container, DynamicRange, MediaInfo, ReadStatus, Subtitle, Video, read};
+use crate::{
+    Audio, Container, DolbyVision, DynamicRange, MediaInfo, ReadStatus, Subtitle, Video, read,
+};
 
 const DOLBY_VISION_DVCC: u64 = 0x6476_6343;
 
@@ -108,6 +110,7 @@ fn tracks_languages_and_flags() {
                 width: Some(1920),
                 height: Some(1080),
                 dynamic_range: DynamicRange::default(),
+                dolby_vision: None,
             }),
             audio: vec![
                 audio("eac3", 6, false, "ger"),
@@ -185,11 +188,12 @@ fn colour_marks_hdr10_and_hlg() {
 #[test]
 fn dolby_vision_from_block_addition_mapping() {
     let cases = [
-        ((8, 1), Some(16), "DV HDR10"),
-        ((5, 0), Some(2), "DV"),
-        ((8, 4), None, "DV HLG"),
+        ((8, 1), Some(16), "DV HDR10", "8.1"),
+        ((5, 0), Some(2), "DV", "5"),
+        ((8, 4), None, "DV HLG", "8.4"),
+        ((7, 6), Some(16), "DV HDR10", "7.6"),
     ];
-    for ((profile, compatibility), transfer, label) in cases {
+    for ((profile, compatibility), transfer, label, written) in cases {
         let mapping = master(
             0x41E4,
             &[
@@ -208,7 +212,23 @@ fn dolby_vision_from_block_addition_mapping() {
         let range = info.video.as_ref().map(|video| video.dynamic_range);
         assert!(range.is_some_and(|range| range.dolby_vision), "{label}");
         assert_eq!(info.labels().dynamic_range.as_deref(), Some(label));
+        let stored = info.video.as_ref().and_then(|video| video.dolby_vision);
+        assert_eq!(
+            stored,
+            Some(DolbyVision {
+                profile,
+                compatibility
+            })
+        );
+        assert_eq!(stored.map(|dv| dv.to_string()).as_deref(), Some(written));
     }
+}
+
+#[test]
+fn no_dolby_vision_profile_without_a_configuration_record() {
+    let info = info(&hevc_file(&[colour(16)], &[]));
+    let video = info.video.as_ref().expect("video track");
+    assert_eq!(video.dolby_vision, None);
 }
 
 #[test]

@@ -24,6 +24,7 @@ fn media(width: u32, height: u32, minutes: Option<u64>) -> MediaInfo {
             width: Some(width),
             height: Some(height),
             dynamic_range: DynamicRange::default(),
+            dolby_vision: None,
         }),
         audio: Vec::new(),
         subtitles: Vec::new(),

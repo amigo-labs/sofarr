@@ -130,6 +130,10 @@ fn moov_after_a_huge_mdat_is_reached_by_seeking() {
             dolby_vision: true
         }
     );
+    assert_eq!(
+        video.dolby_vision.map(|dv| dv.to_string()).as_deref(),
+        Some("8.1")
+    );
     assert_eq!(info.audio[0].language, "ger");
     assert_eq!(
         info.subtitles,
