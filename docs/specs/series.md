@@ -89,6 +89,7 @@ Terms used below:
 - [x] AC-13 (state): While an episode has a grab in flight, it counts as having the grabbed release as its file: only a release that beats the grabbed one is taken for it.
 - [x] AC-14 (event): When a finished download of a series grab is imported, then each video is assigned to the grabbed episodes its name names, moved into the season folder (the series folder itself for a series without season folders) under a name made by the episode format of the series type (standard, daily, anime), and recorded as the file of these episodes.
 - [x] AC-15 (option): Where Sonarr's `episodeTitleRequired` is `always` — or `bulkSeasonReleases` and the download is a season pack — and the episode format uses an episode title, the import waits while a covered episode that aired less than 48 hours ago has no title yet (empty or `TBA`; for a German title token the German title, else the default one).
+- [x] AC-16 (always): sofarr reads Sonarr's quality definitions as Sonarr's API returns them — qualities without `modifier` and with Sonarr's sources (`television`, `televisionRaw`, `web`, `webRip`, `bluray`, `blurayRaw`, `dvd`, `unknown`) — and resolves a series release to the Sonarr quality of the same source, resolution and modifier (`blurayRaw` a remux, `televisionRaw` Raw-HD).
 
 ## Technical notes
 
@@ -166,6 +167,7 @@ Terms used below:
 | AC-13 | `series::tests::the_best_release_wins_and_grabs_count_as_files` (`crates/sofarr-server/src/series/tests.rs`) | verified | f4b5412 |
 | AC-14 | `app::tests::live_series_pipeline` (`crates/sofarr-server/src/app/tests.rs`); `series::tests::names_episodes`, `series::tests::episode_formats_follow_the_series_type_and_season_folders` (`crates/sofarr-server/src/series/tests.rs`); `download_import_tests::a_season_pack_imports_each_grabbed_episode` (`crates/sofarr-server/src/download_import_tests.rs`) | verified | f4b5412, 0db7cad |
 | AC-15 | `series::tests::waits_for_episode_titles` (`crates/sofarr-server/src/series/tests.rs`); `download_import_tests::an_import_waits_for_a_missing_episode_title` (`crates/sofarr-server/src/download_import_tests.rs`) | verified | 0db7cad |
+| AC-16 | `import::tests::imports_sonarr_quality_definitions` (`crates/sofarr-core/src/import.rs`) | verified | 6576805 |
 
 ## Decisions
 
