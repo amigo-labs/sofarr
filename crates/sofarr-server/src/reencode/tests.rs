@@ -208,11 +208,134 @@ fn thresholds() -> Thresholds {
     Thresholds::default()
 }
 
+/// `keep_dynamic_hdr = false`: the verdicts of spec reencode-rule alone.
+fn hdr_off() -> DynamicHdr {
+    DynamicHdr {
+        keep: false,
+        dolby_vision_capable: false,
+    }
+}
+
+fn dolby_vision(profile: Option<(u8, u8)>, hdr10_plus: bool) -> MediaInfo {
+    let mut info = media(3840, 2160, Some(100));
+    if let Some(video) = &mut info.video {
+        video.dynamic_range.hdr10 = true;
+        video.dynamic_range.dolby_vision = true;
+        video.dynamic_range.hdr10_plus = hdr10_plus;
+        video.dolby_vision =
+            profile.map(|(profile, compatibility)| sofarr_mediainfo::DolbyVision {
+                profile,
+                compatibility,
+            });
+    }
+    info
+}
+
+#[tokio::test]
+async fn dynamic_hdr_files_are_candidates_or_counted_by_their_reason() {
+    // Spec reencode-dynamic-hdr AC-03, AC-09.
+    let db = Db::in_memory().await.expect("db");
+    let files = [
+        ("P81", Some((8, 1)), false),
+        ("P5", Some((5, 0)), false),
+        ("P76", Some((7, 6)), false),
+        ("P86", Some((8, 6)), false),
+        ("Ohne Profil", None, false),
+        ("Mit HDR10+", Some((8, 1)), true),
+    ];
+    for (n, (title, profile, plus)) in (1..).zip(files) {
+        let info = dolby_vision(profile, plus);
+        add_movie(&db, n, title, 0, 40_000 * MB, Some(&info)).await;
+    }
+    let keep = DynamicHdr {
+        keep: true,
+        dolby_vision_capable: true,
+    };
+    let list = candidates(&db, &thresholds(), keep).await.expect("list");
+    let mut titles: Vec<&str> = list.candidates.iter().map(|c| c.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["P5 (2019)", "P81 (2019)"]);
+    assert_eq!(
+        list.excluded,
+        Excluded {
+            hdr10_plus: 1,
+            unknown_profile: 1,
+            unsupported_profile: 2,
+            ..Excluded::default()
+        }
+    );
+    let printed = report(&list);
+    assert!(
+        printed.contains("1 × HDR10+ wird noch nicht unterstützt\n"),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("1 × Dolby-Vision-Profil unbekannt\n"),
+        "{printed}"
+    );
+    assert!(
+        printed.contains("2 × Dolby-Vision-Profil wird nicht unterstützt\n"),
+        "{printed}"
+    );
+
+    let no_encoder = DynamicHdr {
+        dolby_vision_capable: false,
+        ..keep
+    };
+    let list = candidates(&db, &thresholds(), no_encoder)
+        .await
+        .expect("list");
+    assert_eq!(list.count, 0);
+    assert_eq!(list.excluded.no_dolby_vision_encoder, 2);
+    assert!(report(&list).contains("2 × ffmpeg kann Dolby Vision nicht übernehmen\n"));
+
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
+    assert_eq!(list.excluded.dynamic_metadata, 6);
+    assert_eq!(list.count, 0);
+
+    assert_eq!(
+        reason(Exclusion::UnsupportedProfile(DolbyVisionProfile {
+            profile: 7,
+            compatibility: 6
+        })),
+        "Dolby-Vision-Profil 7.6 wird nicht unterstützt"
+    );
+}
+
+#[tokio::test]
+async fn media_info_stored_before_the_profile_still_parses() {
+    // Spec reencode-dynamic-hdr AC-01: no `dolby_vision` key at all.
+    let old = r#"{"status":"complete","container":"matroska","video":{"codec":"hevc",
+        "encoder":null,"width":3840,"height":2160,"dynamic_range":{"hdr10":true,
+        "hdr10_plus":false,"hlg":false,"dolby_vision":true}},"audio":[],"subtitles":[],
+        "duration_ms":6000000}"#;
+    let db = Db::in_memory().await.expect("db");
+    let id = add_movie(&db, 1, "Alt", 100, 0, None).await;
+    let stored = StoredMediaInfo {
+        info: old.to_owned(),
+        size: 40_000 * MB,
+        modified: String::new(),
+    };
+    db.put_media_info(FileRef::Movie(id), &stored, now())
+        .await
+        .expect("media info");
+    let keep = DynamicHdr {
+        keep: true,
+        dolby_vision_capable: true,
+    };
+    let list = candidates(&db, &thresholds(), keep).await.expect("list");
+    assert_eq!(list.excluded.unknown_profile, 1);
+}
+
 #[tokio::test]
 async fn the_list_holds_the_too_large_files_largest_first() {
     // AC-06.
     let db = library().await;
-    let list = candidates(&db, &thresholds()).await.expect("list");
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
     let titles: Vec<&str> = list.candidates.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(
         titles,
@@ -244,6 +367,7 @@ async fn the_list_holds_the_too_large_files_largest_first() {
             resolution_off: 0,
             unknown_duration: 1,
             dynamic_metadata: 1,
+            ..Excluded::default()
         }
     );
     // The summary adds up to the library files: 7 movie files (one movie has none) and 2 episode files.
@@ -259,7 +383,9 @@ async fn the_list_holds_the_too_large_files_largest_first() {
 async fn the_metadata_runtime_fills_in_for_a_missing_header_duration() {
     // AC-02, AC-05: files recorded before the feature have no stored duration.
     let db = library().await;
-    let list = candidates(&db, &thresholds()).await.expect("list");
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
     let double = &list.candidates[1];
     assert_eq!(double.kind, "episode");
     assert_eq!(double.episode_ids.len(), 2);
@@ -287,7 +413,9 @@ async fn the_metadata_runtime_fills_in_for_a_missing_header_duration() {
     db.put_media_info(FileRef::Movie(id), &stored, now())
         .await
         .expect("media info");
-    let list = candidates(&db, &thresholds()).await.expect("list");
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
     assert_eq!(list.candidates[0].duration_source, "metadata");
     assert_eq!(list.candidates[0].mb_per_minute, 100.0);
     // Once the file is read again, the header duration is stored and used.
@@ -298,7 +426,9 @@ async fn the_metadata_runtime_fills_in_for_a_missing_header_duration() {
         Some(&media(1920, 1080, Some(50))),
     )
     .await;
-    let list = candidates(&db, &thresholds()).await.expect("list");
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
     assert_eq!(list.candidates[0].duration_source, "file");
     assert_eq!(list.candidates[0].mb_per_minute, 200.0);
 }
@@ -320,7 +450,7 @@ async fn a_switched_off_resolution_and_broken_media_info_are_counted() {
         p2160: 0.0,
         ..thresholds()
     };
-    let list = candidates(&db, &off).await.expect("list");
+    let list = candidates(&db, &off, hdr_off()).await.expect("list");
     assert_eq!(
         list.excluded,
         Excluded {
@@ -328,6 +458,7 @@ async fn a_switched_off_resolution_and_broken_media_info_are_counted() {
             resolution_off: 2,
             unknown_duration: 1,
             dynamic_metadata: 0,
+            ..Excluded::default()
         }
     );
     assert_eq!((list.count, list.fine), (4, 1));
@@ -365,6 +496,7 @@ fn the_cli_report_lists_sizes_and_reasons_in_german() {
             resolution_off: 0,
             unknown_duration: 3,
             dynamic_metadata: 0,
+            ..Excluded::default()
         },
     };
     assert_eq!(
@@ -433,7 +565,11 @@ async fn the_api_answers_the_same_in_shadow_and_live_mode_and_changes_nothing() 
             "no_media_info": 1,
             "resolution_off": 0,
             "unknown_duration": 1,
-            "dynamic_metadata": 1,
+            "dynamic_metadata": 0,
+            "hdr10_plus": 0,
+            "unknown_profile": 1,
+            "unsupported_profile": 0,
+            "no_dolby_vision_encoder": 0,
         })
     );
     assert_eq!(
@@ -509,7 +645,9 @@ async fn reencode_candidates_large_library() {
         }
     }
     let started = Instant::now();
-    let list = candidates(&db, &thresholds()).await.expect("list");
+    let list = candidates(&db, &thresholds(), hdr_off())
+        .await
+        .expect("list");
     let took = started.elapsed();
     println!("reencode candidates for 22,500 files: {took:?}");
     assert_eq!((list.count, list.fine), (11_250, 11_250));

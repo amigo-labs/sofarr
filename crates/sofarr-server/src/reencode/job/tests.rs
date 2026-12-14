@@ -400,7 +400,7 @@ mod job {
         assert_eq!(refused.len(), 1, "refused once, then resting");
         assert_eq!(
             refused[0].reason.as_deref(),
-            Some("Dolby Vision/HDR10+ würde verloren gehen")
+            Some("Dolby-Vision-Profil unbekannt")
         );
     }
 
@@ -776,6 +776,10 @@ mod system_and_race {
             };
             fs::write(&self.lock, serde_json::to_string(&running).expect("json")).expect("lock");
             Ok(())
+        }
+
+        fn dolby_vision(&self) -> bool {
+            false
         }
 
         fn encode(&self, _: &EncodeJob) -> Result<(), EncodeError> {

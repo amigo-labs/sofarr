@@ -68,6 +68,9 @@ pub struct ReencodeConfig {
     pub convert_lossless_audio: bool,
     /// E-AC-3 rate of converted tracks with 3 and more channels, in kbit/s.
     pub audio_bitrate_kbps: u32,
+    /// Files with Dolby Vision or HDR10+ are encoded with it kept (spec
+    /// reencode-dynamic-hdr); `false` leaves them out as before.
+    pub keep_dynamic_hdr: bool,
 }
 
 /// The E-AC-3 rates `audio_bitrate_kbps` allows.
@@ -102,6 +105,7 @@ impl Default for ReencodeConfig {
             enabled: false,
             convert_lossless_audio: true,
             audio_bitrate_kbps: 640,
+            keep_dynamic_hdr: true,
         }
     }
 }
@@ -1057,6 +1061,36 @@ url = \"http://127.0.0.1:9/tvdb\"
             assert!(
                 format!("{error:#}").contains("audio_bitrate_kbps"),
                 "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn keep_dynamic_hdr_is_on_by_default_and_checked() {
+        // Spec reencode-dynamic-hdr AC-11.
+        assert!(
+            Config::parse("")
+                .expect("defaults")
+                .reencode
+                .keep_dynamic_hdr
+        );
+        let example = include_str!("../../../config/sofarr.example.toml");
+        assert!(example.contains("keep_dynamic_hdr = true"));
+        assert!(
+            Config::parse(example)
+                .expect("example config")
+                .reencode
+                .keep_dynamic_hdr
+        );
+        let off = Config::parse("[reencode]\nkeep_dynamic_hdr = false\n").expect("valid");
+        assert!(!off.reencode.keep_dynamic_hdr);
+        for value in ["\"ja\"", "1", "\"true\""] {
+            let error = Config::parse(&format!("[reencode]\nkeep_dynamic_hdr = {value}\n"))
+                .err()
+                .unwrap_or_else(|| panic!("{value} must be rejected"));
+            assert!(
+                format!("{error:#}").contains("keep_dynamic_hdr"),
+                "{value}: {error:#}"
             );
         }
     }

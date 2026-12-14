@@ -70,6 +70,10 @@ pub struct RuleExclusions {
     pub resolution_off: u32,
     pub unknown_duration: u32,
     pub dynamic_metadata: u32,
+    pub hdr10_plus: u32,
+    pub unknown_profile: u32,
+    pub unsupported_profile: u32,
+    pub no_dolby_vision_encoder: u32,
 }
 
 /// `GET /api/reencode`.
@@ -98,7 +102,8 @@ fn count(n: usize) -> u32 {
 /// The answer of the page.
 pub async fn answer(app: &App, now: Timestamp) -> anyhow::Result<ReencodePage> {
     let thresholds = app.config.reencode.thresholds();
-    let list = super::candidates(&app.db, &thresholds).await?;
+    let hdr = super::dynamic_hdr(app).await;
+    let list = super::candidates(&app.db, &thresholds, hdr).await?;
     let attempts = app.db.all_reencodes().await?;
     let by_file = job::by_file(&attempts);
     let excluded: HashSet<FileRef> = app.db.reencode_exclusions().await?.into_iter().collect();
@@ -166,6 +171,10 @@ pub async fn answer(app: &App, now: Timestamp) -> anyhow::Result<ReencodePage> {
             resolution_off: count(list.excluded.resolution_off),
             unknown_duration: count(list.excluded.unknown_duration),
             dynamic_metadata: count(list.excluded.dynamic_metadata),
+            hdr10_plus: count(list.excluded.hdr10_plus),
+            unknown_profile: count(list.excluded.unknown_profile),
+            unsupported_profile: count(list.excluded.unsupported_profile),
+            no_dolby_vision_encoder: count(list.excluded.no_dolby_vision_encoder),
         },
         candidates,
         history,

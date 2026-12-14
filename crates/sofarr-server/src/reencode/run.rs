@@ -645,15 +645,23 @@ pub async fn prepare(
         )
         .await?));
     }
-    if info
+    // Dynamic HDR is judged as if the file were too large, ffmpeg asked now (spec
+    // reencode-dynamic-hdr AC-05).
+    if let Some(facts) = info
         .video
         .as_ref()
-        .is_some_and(|v| v.dynamic_range.dolby_vision || v.dynamic_range.hdr10_plus)
+        .and_then(super::video_facts)
+        .filter(|facts| facts.dynamic_hdr())
     {
-        return Ok(Err(refused(
-            "Dolby Vision/HDR10+ würde verloren gehen".to_owned(),
-        )
-        .await?));
+        let encoder = Arc::clone(&tools.encoder);
+        let hdr = sofarr_core::reencode::DynamicHdr {
+            keep: app.config.reencode.keep_dynamic_hdr,
+            dolby_vision_capable: tokio::task::spawn_blocking(move || encoder.dolby_vision())
+                .await?,
+        };
+        if let Some(exclusion) = hdr.exclusion(&facts) {
+            return Ok(Err(refused(super::reason(exclusion)).await?));
+        }
     }
     let keep = 100 - u64::from(app.config.reencode.min_saving_percent);
     let limit = original.size / 100 * keep + original.size % 100 * keep / 100;
@@ -765,6 +773,22 @@ pub fn check_result(
     let (b, a) = (before.dynamic_range, after.dynamic_range);
     if (b.hdr10 && !a.hdr10) || (b.hlg && !a.hlg) {
         return bad("HDR ging verloren");
+    }
+    // Dolby Vision with the original's profile (spec reencode-dynamic-hdr AC-06).
+    if b.dolby_vision {
+        if !a.dolby_vision {
+            return Err("Dolby Vision fehlt im Ergebnis".to_owned());
+        }
+        if after.dolby_vision != before.dolby_vision {
+            let written = |dv: Option<sofarr_mediainfo::DolbyVision>| {
+                dv.map_or_else(|| "unbekannt".to_owned(), |dv| dv.to_string())
+            };
+            return Err(format!(
+                "Dolby-Vision-Profil {} statt {}",
+                written(after.dolby_vision),
+                written(before.dolby_vision)
+            ));
+        }
     }
     Ok(())
 }

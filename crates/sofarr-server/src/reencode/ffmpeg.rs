@@ -51,6 +51,10 @@ pub trait Encoder: Send + Sync {
     /// Whether ffmpeg with libx265 can be run; `Err` holds a German reason.
     fn check(&self) -> Result<(), String>;
 
+    /// Whether ffmpeg's libx265 writes Dolby Vision (spec reencode-dynamic-hdr); `false`
+    /// when ffmpeg cannot be run or its answer cannot be read.
+    fn dolby_vision(&self) -> bool;
+
     /// Writes the result of `job` to `job.output`.
     fn encode(&self, job: &Job) -> Result<(), EncodeError>;
 }
@@ -177,6 +181,13 @@ fn reason(stderr: &str) -> String {
     format!("ffmpeg: {short}")
 }
 
+/// Whether the help of ffmpeg's libx265 encoder lists the option `-dolbyvision` (FFmpeg 7.1
+/// and later, built against x265 with Dolby Vision support).
+pub fn offers_dolby_vision(help: &str) -> bool {
+    help.lines()
+        .any(|line| line.split_whitespace().next() == Some("-dolbyvision"))
+}
+
 impl Encoder for Ffmpeg {
     fn check(&self) -> Result<(), String> {
         let missing = || "ffmpeg mit libx265 nicht gefunden".to_owned();
@@ -194,6 +205,18 @@ impl Encoder for Ffmpeg {
         } else {
             Err(missing())
         }
+    }
+
+    fn dolby_vision(&self) -> bool {
+        Command::new(&self.program)
+            .args(["-hide_banner", "-h", "encoder=libx265"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .is_ok_and(|output| {
+                output.status.success()
+                    && offers_dolby_vision(&String::from_utf8_lossy(&output.stdout))
+            })
     }
 
     fn encode(&self, job: &Job) -> Result<(), EncodeError> {
@@ -388,6 +411,26 @@ mod tests {
         } else {
             assert!(!Ffmpeg::new(ffmpeg(0, false).settings).nice);
         }
+    }
+
+    #[test]
+    fn dolby_vision_output_is_read_from_the_encoder_help() {
+        // Spec reencode-dynamic-hdr, term "Dolby Vision capable".
+        let with = "Encoder libx265 [libx265 H.265 / HEVC]:\n\
+            libx265 AVOptions:\n\
+              -crf               <float>      E..V....... set the x265 crf (from -1 to FLT_MAX) (default -1)\n\
+              -dolbyvision       <boolean>    E..V....... Enable Dolby Vision RPU coding (default auto)\n\
+                 auto                         E..V.......\n";
+        assert!(offers_dolby_vision(with));
+        let without = "libx265 AVOptions:\n  -crf <float> E..V....... set the x265 crf\n  \
+            -udu_sei <boolean> E..V....... Use user data unregistered SEI if available\n";
+        assert!(!offers_dolby_vision(without));
+        assert!(!offers_dolby_vision(""));
+        let missing = Ffmpeg {
+            program: PathBuf::from("/nonexistent/ffmpeg"),
+            ..ffmpeg(0, false)
+        };
+        assert!(!missing.dolby_vision());
     }
 
     #[test]

@@ -13,7 +13,9 @@ use sofarr_db::{
     Db, FileRef, MovieFile, NewEpisode, NewMovie, NewOwnSubtitle, NewSeries, ReencodeOutcome,
     SubtitleKind,
 };
-use sofarr_mediainfo::{Audio, Container, DynamicRange, MediaInfo, ReadStatus, Subtitle, Video};
+use sofarr_mediainfo::{
+    Audio, Container, DolbyVision, DynamicRange, MediaInfo, ReadStatus, Subtitle, Video,
+};
 
 use super::*;
 use crate::{config::Config, reencode::ffmpeg::Job};
@@ -94,11 +96,17 @@ pub(crate) struct FakeEncoder {
     check: Result<(), String>,
     behavior: Behavior,
     pub(crate) jobs: Mutex<Vec<Job>>,
+    /// What `dolby_vision` answers; tests switch it off.
+    pub(crate) dolby_vision: std::sync::atomic::AtomicBool,
 }
 
 impl Encoder for FakeEncoder {
     fn check(&self) -> Result<(), String> {
         self.check.clone()
+    }
+
+    fn dolby_vision(&self) -> bool {
+        self.dolby_vision.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     fn encode(&self, job: &Job) -> Result<(), EncodeError> {
@@ -169,6 +177,7 @@ impl Env {
             check,
             behavior,
             jobs: Mutex::new(Vec::new()),
+            dolby_vision: std::sync::atomic::AtomicBool::new(true),
         });
         let tools = Tools {
             encoder: Arc::clone(&encoder) as Arc<dyn Encoder>,
@@ -317,6 +326,85 @@ pub(crate) async fn last(env: &Env) -> sofarr_db::ReencodeAttempt {
         .await
         .expect("read")
         .expect("an attempt")
+}
+
+/// `info` with HDR10 and Dolby Vision of `profile` (`None`: no configuration record).
+pub(crate) fn with_dolby_vision(
+    info: &MediaInfo,
+    profile: Option<(u8, u8)>,
+    hdr10_plus: bool,
+) -> MediaInfo {
+    let mut info = info.clone();
+    if let Some(video) = &mut info.video {
+        video.dynamic_range.hdr10 = true;
+        video.dynamic_range.dolby_vision = true;
+        video.dynamic_range.hdr10_plus = hdr10_plus;
+        video.dolby_vision = profile.map(|(profile, compatibility)| DolbyVision {
+            profile,
+            compatibility,
+        });
+    }
+    info
+}
+
+#[tokio::test]
+async fn dolby_vision_is_kept_through_the_encode() {
+    // Spec reencode-dynamic-hdr AC-05 (a supported profile runs), AC-06, AC-08.
+    let env = Env::new("dolby-vision", "live").await;
+    for (n, profile) in [(5, 0), (8, 1), (8, 2), (8, 4)].into_iter().enumerate() {
+        let original = with_dolby_vision(&info(Container::Matroska, "h265"), Some(profile), false);
+        let title = format!("Film {n}");
+        let (id, video) = env.movie(&title, "Film.mkv", &original).await;
+        let kept = with_dolby_vision(&hevc(), Some(profile), false);
+        let (tools, _) = env.tools(Ok(()), writes(kept.clone(), 4000));
+        let report = env
+            .attempt(&tools, Target::Movie(id))
+            .await
+            .expect("started");
+        assert_eq!(report.outcome, ReencodeOutcome::Replaced, "{profile:?}");
+        let stored = env
+            .db()
+            .media_info(FileRef::Movie(id))
+            .await
+            .expect("read")
+            .expect("stored");
+        let stored: MediaInfo = serde_json::from_str(&stored.info).expect("json");
+        assert_eq!(
+            stored.video.and_then(|v| v.dolby_vision),
+            Some(DolbyVision {
+                profile: profile.0,
+                compatibility: profile.1
+            })
+        );
+        assert_eq!(read_fake(&video).expect("read").info, kept);
+    }
+
+    let original = with_dolby_vision(&info(Container::Matroska, "h265"), Some((8, 1)), false);
+    let (id, video) = env.movie("Verlust", "Film.mkv", &original).await;
+    let mut plain = hevc();
+    if let Some(v) = &mut plain.video {
+        v.dynamic_range.hdr10 = true;
+    }
+    for (result, reason) in [
+        (plain, "Dolby Vision fehlt im Ergebnis"),
+        (
+            with_dolby_vision(&hevc(), Some((8, 4)), false),
+            "Dolby-Vision-Profil 8.4 statt 8.1",
+        ),
+        (
+            with_dolby_vision(&hevc(), None, false),
+            "Dolby-Vision-Profil unbekannt statt 8.1",
+        ),
+    ] {
+        let (tools, _) = env.tools(Ok(()), writes(result, 4000));
+        let report = env
+            .attempt(&tools, Target::Movie(id))
+            .await
+            .expect("started");
+        assert_eq!(report.outcome, ReencodeOutcome::Failed, "{reason}");
+        assert_eq!(report.reason.as_deref(), Some(reason));
+        assert_eq!(read_fake(&video).expect("read").info, original, "{reason}");
+    }
 }
 
 #[tokio::test]
@@ -943,21 +1031,55 @@ async fn requests_are_refused_and_recorded() {
         refused(env.attempt(&tools, Target::Movie(id)).await),
         "Media-Infos des Originals nicht vollständig lesbar",
     );
-    // Dolby Vision and HDR10+.
-    for flag in ["dolby_vision", "hdr10_plus"] {
-        let mut special = original.clone();
-        if let Some(v) = &mut special.video {
-            match flag {
-                "dolby_vision" => v.dynamic_range.dolby_vision = true,
-                _ => v.dynamic_range.hdr10_plus = true,
-            }
-        }
-        write_fake(&video, &special, SIZE);
+    // Dynamic HDR the encode cannot keep, judged as if the file were too large (spec
+    // reencode-dynamic-hdr AC-05): this file is far below every threshold.
+    let cases = [
+        (None, false, true, "Dolby-Vision-Profil unbekannt"),
+        (
+            Some((8, 1)),
+            true,
+            true,
+            "HDR10+ wird noch nicht unterstützt",
+        ),
+        (
+            Some((7, 6)),
+            false,
+            true,
+            "Dolby-Vision-Profil 7.6 wird nicht unterstützt",
+        ),
+        (
+            Some((8, 1)),
+            false,
+            false,
+            "ffmpeg kann Dolby Vision nicht übernehmen",
+        ),
+    ];
+    for (profile, hdr10_plus, capable, reason) in cases {
+        write_fake(
+            &video,
+            &with_dolby_vision(&original, profile, hdr10_plus),
+            SIZE,
+        );
+        encoder
+            .dolby_vision
+            .store(capable, std::sync::atomic::Ordering::SeqCst);
         expect(
             refused(env.attempt(&tools, Target::Movie(id)).await),
-            "Dolby Vision/HDR10+ würde verloren gehen",
+            reason,
         );
     }
+    encoder
+        .dolby_vision
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut plus = original.clone();
+    if let Some(v) = &mut plus.video {
+        v.dynamic_range.hdr10_plus = true;
+    }
+    write_fake(&video, &plus, SIZE);
+    expect(
+        refused(env.attempt(&tools, Target::Movie(id)).await),
+        "HDR10+ wird noch nicht unterstützt",
+    );
     write_fake(&video, &original, SIZE);
     // Too little free space: the import's minimum is out of reach.
     env.db()
@@ -1017,7 +1139,7 @@ async fn requests_are_refused_and_recorded() {
         .reencodes_of(FileRef::Movie(id))
         .await
         .expect("attempts");
-    assert_eq!(attempts.len(), 8);
+    assert_eq!(attempts.len(), 11);
     assert!(
         attempts
             .iter()
