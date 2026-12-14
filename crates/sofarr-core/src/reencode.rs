@@ -66,13 +66,83 @@ impl Thresholds {
     }
 }
 
+/// A Dolby Vision profile: the number and the base-layer compatibility id of the
+/// configuration record (spec reencode-dynamic-hdr).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DolbyVisionProfile {
+    pub profile: u8,
+    pub compatibility: u8,
+}
+
+impl DolbyVisionProfile {
+    /// Profiles the image's ffmpeg keeps through an encode: 5, 8.1, 8.2 and 8.4.
+    pub fn is_supported(self) -> bool {
+        matches!(
+            (self.profile, self.compatibility),
+            (5, 0) | (8, 1) | (8, 2) | (8, 4)
+        )
+    }
+}
+
+/// `8.1`, `7.6`; the profile alone for compatibility 0 (`5`).
+impl std::fmt::Display for DolbyVisionProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.compatibility {
+            0 => write!(f, "{}", self.profile),
+            id => write!(f, "{}.{id}", self.profile),
+        }
+    }
+}
+
 /// The first video track as far as the rule needs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VideoFacts {
     pub width: u32,
     pub height: u32,
+    /// Dolby Vision on the track: `Some(None)` when its profile is unknown (no
+    /// configuration record).
+    pub dolby_vision: Option<Option<DolbyVisionProfile>>,
+    pub hdr10_plus: bool,
+}
+
+impl VideoFacts {
     /// Dolby Vision or HDR10+: dynamic metadata a plain HEVC encode would lose.
-    pub dynamic_metadata: bool,
+    pub fn dynamic_hdr(&self) -> bool {
+        self.dolby_vision.is_some() || self.hdr10_plus
+    }
+}
+
+/// What decides whether dynamic HDR survives an encode (spec reencode-dynamic-hdr).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DynamicHdr {
+    /// `[reencode] keep_dynamic_hdr`.
+    pub keep: bool,
+    /// The ffmpeg sofarr runs writes Dolby Vision with libx265.
+    pub dolby_vision_capable: bool,
+}
+
+impl DynamicHdr {
+    /// Why a file with this video cannot be encoded with its dynamic HDR kept, in the order of
+    /// spec reencode-dynamic-hdr AC-03; `None` when nothing speaks against it.
+    pub fn exclusion(self, video: &VideoFacts) -> Option<Exclusion> {
+        if !video.dynamic_hdr() {
+            return None;
+        }
+        if !self.keep {
+            return Some(Exclusion::DynamicMetadata);
+        }
+        if video.hdr10_plus {
+            return Some(Exclusion::Hdr10Plus);
+        }
+        match video.dolby_vision {
+            Some(None) => Some(Exclusion::UnknownProfile),
+            Some(Some(profile)) if !profile.is_supported() => {
+                Some(Exclusion::UnsupportedProfile(profile))
+            }
+            Some(Some(_)) if !self.dolby_vision_capable => Some(Exclusion::NoDolbyVisionEncoder),
+            _ => None,
+        }
+    }
 }
 
 /// What is known about one library file.
@@ -102,7 +172,12 @@ pub enum Exclusion {
     NoMediaInfo,
     ResolutionOff,
     UnknownDuration,
+    /// Dynamic HDR while `keep_dynamic_hdr` is off.
     DynamicMetadata,
+    Hdr10Plus,
+    UnknownProfile,
+    UnsupportedProfile(DolbyVisionProfile),
+    NoDolbyVisionEncoder,
 }
 
 /// The numbers behind a verdict.
@@ -126,7 +201,7 @@ pub enum Verdict {
 }
 
 /// Judges one library file: the first verdict that applies, in the order of the spec.
-pub fn judge(file: &FileFacts, thresholds: &Thresholds) -> Verdict {
+pub fn judge(file: &FileFacts, thresholds: &Thresholds, hdr: DynamicHdr) -> Verdict {
     let Some(video) = file.video else {
         return Verdict::Excluded(Exclusion::NoMediaInfo);
     };
@@ -155,8 +230,8 @@ pub fn judge(file: &FileFacts, thresholds: &Thresholds) -> Verdict {
     // by a rounding error.
     if megabytes * 60.0 <= threshold * duration_seconds {
         Verdict::Fine(measure)
-    } else if video.dynamic_metadata {
-        Verdict::Excluded(Exclusion::DynamicMetadata)
+    } else if let Some(exclusion) = hdr.exclusion(&video) {
+        Verdict::Excluded(exclusion)
     } else {
         Verdict::Candidate(measure)
     }
@@ -169,7 +244,13 @@ mod tests {
     const HD: VideoFacts = VideoFacts {
         width: 1920,
         height: 1080,
-        dynamic_metadata: false,
+        dolby_vision: None,
+        hdr10_plus: false,
+    };
+
+    const KEEP: DynamicHdr = DynamicHdr {
+        keep: true,
+        dolby_vision_capable: true,
     };
 
     fn file(
@@ -187,7 +268,7 @@ mod tests {
     }
 
     fn judged(file: &FileFacts) -> Verdict {
-        judge(file, &Thresholds::default())
+        judge(file, &Thresholds::default(), KEEP)
     }
 
     #[test]
@@ -270,7 +351,11 @@ mod tests {
         let dolby = VideoFacts {
             width: 3840,
             height: 2160,
-            dynamic_metadata: true,
+            dolby_vision: Some(Some(DolbyVisionProfile {
+                profile: 7,
+                compatibility: 6,
+            })),
+            hdr10_plus: false,
         };
         let off = Thresholds {
             p2160: 0.0,
@@ -280,16 +365,16 @@ mod tests {
         let mut blind = file(90_000, dolby, None, 0);
         blind.video = None;
         assert_eq!(
-            judge(&blind, &off),
+            judge(&blind, &off, KEEP),
             Verdict::Excluded(Exclusion::NoMediaInfo)
         );
         // 2. A switched-off class, whatever else applies (AC-04).
         assert_eq!(
-            judge(&file(90_000, dolby, None, 0), &off),
+            judge(&file(90_000, dolby, None, 0), &off, KEEP),
             Verdict::Excluded(Exclusion::ResolutionOff)
         );
         assert_eq!(
-            judge(&file(1, dolby, Some(100), 0), &off),
+            judge(&file(1, dolby, Some(100), 0), &off, KEEP),
             Verdict::Excluded(Exclusion::ResolutionOff)
         );
         // 3. No duration from header or metadata.
@@ -308,16 +393,132 @@ mod tests {
         // 5. ... which only takes files that are too large.
         assert_eq!(
             judged(&file(40_000, dolby, Some(100), 0)),
-            Verdict::Excluded(Exclusion::DynamicMetadata)
+            Verdict::Excluded(Exclusion::UnsupportedProfile(DolbyVisionProfile {
+                profile: 7,
+                compatibility: 6
+            }))
         );
         // 6. Everything else is a candidate.
         let plain = VideoFacts {
-            dynamic_metadata: false,
+            dolby_vision: None,
             ..dolby
         };
         assert!(matches!(
             judged(&file(40_000, plain, Some(100), 0)),
             Verdict::Candidate(_)
         ));
+    }
+
+    fn uhd(dolby_vision: Option<Option<(u8, u8)>>, hdr10_plus: bool) -> VideoFacts {
+        VideoFacts {
+            width: 3840,
+            height: 2160,
+            dolby_vision: dolby_vision.map(|known| {
+                known.map(|(profile, compatibility)| DolbyVisionProfile {
+                    profile,
+                    compatibility,
+                })
+            }),
+            hdr10_plus,
+        }
+    }
+
+    #[test]
+    fn dynamic_hdr_verdicts_come_in_their_order() {
+        // Spec reencode-dynamic-hdr AC-03: switch, HDR10+, unknown profile, unsupported
+        // profile, ffmpeg; else candidate.
+        let large = |video| file(40_000, video, Some(100), 0);
+        let off = DynamicHdr {
+            keep: false,
+            ..KEEP
+        };
+        let no_encoder = DynamicHdr {
+            dolby_vision_capable: false,
+            ..KEEP
+        };
+        let excluded = |video, hdr| match judge(&large(video), &Thresholds::default(), hdr) {
+            Verdict::Excluded(exclusion) => Some(exclusion),
+            _ => None,
+        };
+        let p81 = Some(Some((8, 1)));
+        assert_eq!(
+            excluded(uhd(p81, true), off),
+            Some(Exclusion::DynamicMetadata)
+        );
+        assert_eq!(
+            excluded(uhd(Some(None), true), KEEP),
+            Some(Exclusion::Hdr10Plus)
+        );
+        assert_eq!(excluded(uhd(None, true), KEEP), Some(Exclusion::Hdr10Plus));
+        assert_eq!(
+            excluded(uhd(Some(None), false), no_encoder),
+            Some(Exclusion::UnknownProfile)
+        );
+        for (profile, compatibility) in [(7, 6), (8, 0), (8, 6), (4, 2), (10, 1)] {
+            assert_eq!(
+                excluded(uhd(Some(Some((profile, compatibility))), false), no_encoder),
+                Some(Exclusion::UnsupportedProfile(DolbyVisionProfile {
+                    profile,
+                    compatibility
+                }))
+            );
+        }
+        for supported in [(5, 0), (8, 1), (8, 2), (8, 4)] {
+            assert_eq!(
+                excluded(uhd(Some(Some(supported)), false), no_encoder),
+                Some(Exclusion::NoDolbyVisionEncoder)
+            );
+            assert!(matches!(
+                judge(
+                    &large(uhd(Some(Some(supported)), false)),
+                    &Thresholds::default(),
+                    KEEP
+                ),
+                Verdict::Candidate(_)
+            ));
+        }
+        // HDR10 and HLG alone are no dynamic HDR.
+        assert!(matches!(
+            judge(&large(uhd(None, false)), &Thresholds::default(), off),
+            Verdict::Candidate(_)
+        ));
+    }
+
+    #[test]
+    fn a_fine_file_is_never_excluded_for_dynamic_hdr() {
+        // Spec reencode-dynamic-hdr AC-04.
+        let small = |video| file(1_000, video, Some(100), 0);
+        for hdr in [
+            KEEP,
+            DynamicHdr {
+                keep: false,
+                dolby_vision_capable: false,
+            },
+        ] {
+            for video in [
+                uhd(Some(None), true),
+                uhd(Some(Some((7, 6))), false),
+                uhd(Some(Some((8, 1))), false),
+            ] {
+                assert!(matches!(
+                    judge(&small(video), &Thresholds::default(), hdr),
+                    Verdict::Fine(_)
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn profiles_are_written_with_their_compatibility() {
+        let written = |profile, compatibility| {
+            DolbyVisionProfile {
+                profile,
+                compatibility,
+            }
+            .to_string()
+        };
+        assert_eq!(written(8, 1), "8.1");
+        assert_eq!(written(7, 6), "7.6");
+        assert_eq!(written(5, 0), "5");
     }
 }
