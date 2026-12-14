@@ -157,21 +157,21 @@ Terms used below:
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
+| AC-02 | `access_tests::a_valid_access_is_stored_and_used_at_once`, `a_refused_access_is_not_stored_and_an_unreachable_one_is`, `empty_secrets_keep_stored_values_and_the_pin_has_its_own_removal` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-03 | `access_tests::a_valid_access_is_stored_and_used_at_once` (TMDB client, discover status, import lists, TVDB client, subtitles), `a_removed_access_is_gone_at_once` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-04 | `access_tests::a_file_section_wins_and_is_locked` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-05 | `access_tests::a_removed_access_is_gone_at_once` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-06 | `access_tests::only_the_reveal_carries_a_secret` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-07 | `access_tests::a_check_on_request_stores_its_result_only` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-08 | `access_tests::incomplete_or_malformed_saves_ask_no_provider` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-09 | `auth_tests::provider_access_needs_a_credential` (`crates/sofarr-server/src/auth_tests.rs`); `access_tests::secrets_never_reach_the_log` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-10 | `access_tests::shadow_mode_works_like_live_mode` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-11 | `access_tests::a_backup_carries_the_saved_access` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 | AC-12 |      | open   |        |
 | AC-13 |      | open   |        |
-| AC-14 |      | open   |        |
-| AC-15 |      | open   |        |
-| AC-16 |      | open   |        |
+| AC-14 | `access_tests::requests_that_do_not_fit_are_answered_in_german` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-15 | `access_tests::saves_of_one_provider_do_not_mix` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
+| AC-16 | `access_tests::a_failed_write_changes_nothing` (`crates/sofarr-server/src/access_tests.rs`) | built |        |
 
 ## Decisions
 
@@ -185,3 +185,14 @@ Terms used below:
   most 10 s, 401/403 is `invalid`, everything else `unreachable`; errors for unknown
   providers, missing access and malformed bodies (AC-14, AC-08); one save at a time per
   provider (AC-15); a failed write changes nothing (AC-16).
+- 2026-12-14 (build): The saved accesses live in memory next to the file's sections
+  (`App::access`) and are loaded at start; the effective access is read synchronously where
+  `app.config.tmdb`/`tvdb`/`opensubtitles` was read before. The schedules of import lists,
+  trailers and subtitles now start whenever their job is on, whatever access there is, and a
+  run without its access does nothing (`Job::schedule`, `Job::has_access`): otherwise an access
+  saved later would only work after a restart (AC-03). A save that ends `invalid` answers
+  HTTP 422, a locked provider 409, an unknown provider or a missing access 404, a malformed
+  body 400. The server tests were written together with the code; they were proven by
+  breaking the precedence, storing a refused access and leaking a whole key, each of which
+  turned them red. The backup test uses a database file, because the in-memory test database
+  is not copied by `VACUUM INTO`.
