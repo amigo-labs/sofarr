@@ -7,6 +7,10 @@ use std::{collections::BTreeMap, path::PathBuf};
 use ts_rs::{Config, TS};
 
 use crate::{
+    access::{
+        AccessAnswer, AccessPage, CheckResult, Provider, ProviderAccess, Revealed, SecretState,
+        Source,
+    },
     api::{BlocklistEntry, BlocklistPage, PageQuery, RestoreAnswer, SearchBody},
     api::{ErrorBody, Health, OkBody},
     auth::{LoginBody, Me, Method},
@@ -102,6 +106,14 @@ fn generated() -> BTreeMap<String, String> {
     one::<SeasonAnswer>(&cfg, &mut out);
     one::<SeriesDetail>(&cfg, &mut out);
     one::<EpisodeDetail>(&cfg, &mut out);
+    one::<AccessPage>(&cfg, &mut out);
+    one::<AccessAnswer>(&cfg, &mut out);
+    one::<ProviderAccess>(&cfg, &mut out);
+    one::<Provider>(&cfg, &mut out);
+    one::<Source>(&cfg, &mut out);
+    one::<CheckResult>(&cfg, &mut out);
+    one::<SecretState>(&cfg, &mut out);
+    one::<Revealed>(&cfg, &mut out);
     one::<MonitorItem>(&cfg, &mut out);
     one::<MonitorBody>(&cfg, &mut out);
     one::<MonitorAnswer>(&cfg, &mut out);
