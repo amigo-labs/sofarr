@@ -79,3 +79,7 @@ jobs:
           docker exec sofarr /amigo-sofarr healthcheck
           docker run --rm --entrypoint yt-dlp amigo-sofarr:ci --version
           docker run --rm --entrypoint ffmpeg amigo-sofarr:ci -version
+          # ffmpeg's libx265 writes Dolby Vision: the option sofarr's check looks for (spec
+          # reencode-dynamic-hdr AC-13).
+          docker run --rm --entrypoint ffmpeg amigo-sofarr:ci -hide_banner -h encoder=libx265 \
+            | grep -qE '^[[:space:]]*-dolbyvision[[:space:]]'
