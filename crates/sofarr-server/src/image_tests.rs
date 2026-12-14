@@ -267,3 +267,78 @@ async fn imports_and_refreshes_store_poster_paths() {
         Some("/banners/posters/77-1.jpg")
     );
 }
+
+/// A provider whose host cannot be reached: every connection is closed at once. Counts
+/// the connections.
+async fn unreachable() -> (Arc<std::sync::atomic::AtomicUsize>, SocketAddr) {
+    let accepted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let count = Arc::clone(&accepted);
+    tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            drop(socket);
+        }
+    });
+    (accepted, addr)
+}
+
+#[tokio::test]
+async fn an_unreachable_provider_is_not_asked_again_for_a_while() {
+    // Spec web-ui-library AC-21: with the provider out of reach (no DNS in the container),
+    // uncached posters are answered at once instead of each waiting for a timeout.
+    let log = Captured::default();
+    let _guard = log.install();
+    let (accepted, addr) = unreachable().await;
+    let root = temp("unreachable");
+    let (app, id) = movie_app(addr, root.join("cache")).await;
+    let http = Http::start(app).await;
+    let list = format!("/api/images/movie/{id}/list");
+    let (status, _, _) = image(&http, &list).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    // The counting task runs after the request has ended: let it catch up.
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let tried = accepted.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(tried >= 1, "the first request tries the provider");
+    assert!(
+        log.text().contains("image provider unreachable"),
+        "{}",
+        log.text()
+    );
+    for path in [list.clone(), format!("/api/images/movie/{id}/detail")] {
+        let (status, _, _) = image(&http, &path).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        tried,
+        "not asked again within the pause"
+    );
+    assert_eq!(
+        log.text().matches("image provider unreachable").count(),
+        1,
+        "warned once"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[tokio::test]
+async fn after_the_pause_the_provider_is_asked_again() {
+    let (accepted, addr) = unreachable().await;
+    let root = temp("pause-over");
+    let (mut app, id) = movie_app(addr, root.join("cache")).await;
+    app.images.pause = std::time::Duration::ZERO;
+    let http = Http::start(app).await;
+    let list = format!("/api/images/movie/{id}/list");
+    image(&http, &list).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let tried = accepted.load(std::sync::atomic::Ordering::SeqCst);
+    image(&http, &list).await;
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(accepted.load(std::sync::atomic::Ordering::SeqCst) > tried);
+    let _ = std::fs::remove_dir_all(&root);
+}
