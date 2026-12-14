@@ -82,6 +82,19 @@ pub async fn health() -> Json<Health> {
 pub fn routes(app: SharedApp) -> Router {
     Router::new()
         .route("/api/system", get(crate::system::system))
+        .route("/api/settings/access", get(crate::access::page))
+        .route(
+            "/api/settings/access/{provider}",
+            axum::routing::put(crate::access::save).delete(crate::access::remove),
+        )
+        .route(
+            "/api/settings/access/{provider}/check",
+            post(crate::access::check),
+        )
+        .route(
+            "/api/settings/access/{provider}/reveal",
+            post(crate::access::reveal),
+        )
         .route("/api/imdb", get(crate::imdb::info))
         .route("/api/movies", get(movies))
         .route("/api/movies/{id}/file", get(movie_file))

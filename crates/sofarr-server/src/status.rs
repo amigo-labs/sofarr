@@ -66,9 +66,32 @@ impl Job {
         }
     }
 
-    /// How often the job runs with this app's configuration; `None` when it is off.
+    /// How often the job runs with this app's configuration and the provider access it has
+    /// now; `None` when it is off.
     pub fn interval(self, app: &App) -> Option<Duration> {
+        self.interval_with(app, false)
+    }
+
+    /// How often the job's schedule looks, whatever provider access there is now: an access
+    /// saved later in the UI works without a restart (spec ui-api-keys AC-03); a run without
+    /// one does nothing ([`Job::has_access`]).
+    pub fn schedule(self, app: &App) -> Option<Duration> {
+        self.interval_with(app, true)
+    }
+
+    /// Whether the job has the provider access it needs now.
+    pub fn has_access(self, app: &App) -> bool {
+        use crate::access::Provider;
+        match self {
+            Self::ImportLists | Self::Trailers => app.effective_access(Provider::Tmdb).is_some(),
+            Self::Subtitles => app.opensubtitles().is_some(),
+            _ => true,
+        }
+    }
+
+    fn interval_with(self, app: &App, any_access: bool) -> Option<Duration> {
         let config = &app.config;
+        let access = any_access || self.has_access(app);
         let live = config.automation.mode == Mode::Live;
         let minutes = |m: u64| Some(Duration::from_secs(m * 60));
         let hours = |h: u64| Some(Duration::from_secs(h * 3600));
@@ -81,9 +104,7 @@ impl Job {
             {
                 minutes(config.download.check_interval_minutes)
             }
-            Self::ImportLists
-                if live && config.tmdb.is_some() && config.import_lists.interval_hours > 0 =>
-            {
+            Self::ImportLists if live && access && config.import_lists.interval_hours > 0 => {
                 hours(config.import_lists.interval_hours)
             }
             Self::Refresh if config.library.refresh_interval_hours > 0 => {
@@ -92,15 +113,14 @@ impl Job {
             Self::Backup if config.backup.interval_hours > 0 => hours(config.backup.interval_hours),
             Self::Imdb if config.imdb.enabled => hours(24),
             Self::Subtitles
-                if app.opensubtitles.is_some() && config.subtitles.interval_hours > 0 =>
+                if access
+                    && config.subtitles.enabled != Some(false)
+                    && config.subtitles.interval_hours > 0 =>
             {
                 hours(config.subtitles.interval_hours)
             }
             Self::Trailers
-                if live
-                    && config.trailers.enabled
-                    && config.trailers.per_day > 0
-                    && config.tmdb.is_some() =>
+                if live && config.trailers.enabled && config.trailers.per_day > 0 && access =>
             {
                 hours(24)
             }

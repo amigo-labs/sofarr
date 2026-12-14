@@ -72,7 +72,11 @@ impl Queue {
 
 /// Queues titles for a detail load; starts the loader when it is not running.
 pub fn enqueue(app: &SharedApp, items: Vec<(Kind, i64)>) {
-    if items.is_empty() || app.config.tmdb.is_none() {
+    if items.is_empty()
+        || app
+            .effective_access(crate::access::Provider::Tmdb)
+            .is_none()
+    {
         return;
     }
     let start = match app.discover.queue.waiting.lock() {

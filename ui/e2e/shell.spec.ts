@@ -19,6 +19,7 @@ const ENTRIES = [
   'Neu encodieren',
   'Backups',
   'System',
+  'Einstellungen',
 ];
 const SIDEBAR_KEY = 'sofarr-sidebar';
 const WIDE = { width: 1440, height: 900 };
@@ -54,7 +55,7 @@ test.describe('wide window (AC-01 .. AC-05)', () => {
     await expect(first.getByRole('link')).toHaveText(['Übersicht', 'Entdecken']);
     // Brand on top; logout below the entries; no theme switch (ui-cinema-shell AC-01).
     const brand = await box(page, '.sidebar .brand');
-    const last = await nav(page).getByRole('link', { name: 'System' }).boundingBox();
+    const last = await nav(page).getByRole('link', { name: 'Einstellungen' }).boundingBox();
     const logout = await page.getByRole('button', { name: 'Abmelden' }).boundingBox();
     expect(brand.y).toBeLessThan(last?.y ?? 0);
     expect(logout?.y ?? 0).toBeGreaterThan(last?.y ?? 0);

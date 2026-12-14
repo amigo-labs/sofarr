@@ -409,7 +409,8 @@ test.describe('name and keyboard (AC-05)', () => {
     await rest(page);
     await tile.getByRole('link').focus();
     await page.keyboard.press('Shift+Tab');
-    expect(await shown(overlayOf(tile))).toBe(0);
+    // The overlay fades out: wait for the end of its transition, as for the fade-in below.
+    await expect.poll(() => shown(overlayOf(tile))).toBe(0);
     await page.keyboard.press('Tab');
     await expect(tile.getByRole('link')).toBeFocused();
     await expect.poll(() => shown(overlayOf(tile))).toBe(1);

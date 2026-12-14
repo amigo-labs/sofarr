@@ -14,6 +14,7 @@ import commentIcon from '@primer/octicons/build/svg/comment-16.svg?raw';
 import databaseIcon from '@primer/octicons/build/svg/database-16.svg?raw';
 import serverIcon from '@primer/octicons/build/svg/server-16.svg?raw';
 import zapIcon from '@primer/octicons/build/svg/zap-16.svg?raw';
+import gearIcon from '@primer/octicons/build/svg/gear-16.svg?raw';
 
 export const NAV_GROUPS = ['Start', 'Bibliothek', 'Verwaltung'] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
@@ -45,6 +46,13 @@ export const PAGES: readonly NavPage[] = [
   },
   { label: 'Backups', href: '/backups', built: true, group: 'Verwaltung', icon: databaseIcon },
   { label: 'System', href: '/system', built: true, group: 'Verwaltung', icon: serverIcon },
+  {
+    label: 'Einstellungen',
+    href: '/einstellungen',
+    built: true,
+    group: 'Verwaltung',
+    icon: gearIcon,
+  },
 ];
 
 /** The pages the navigation lists. */

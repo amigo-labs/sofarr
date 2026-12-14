@@ -178,8 +178,8 @@ pub fn app_on(toml: &str, db: Db) -> Arc<App> {
         .no_proxy()
         .build()
         .expect("client");
-    app.opensubtitles = super::client(&app.config, &http);
     app.http = http;
+    app.refresh_opensubtitles();
     Arc::new(app)
 }
 

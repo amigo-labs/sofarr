@@ -225,11 +225,11 @@ impl SubtitlesConfig {
     }
 }
 
-fn default_opensubtitles_url() -> String {
+pub(crate) fn default_opensubtitles_url() -> String {
     "https://api.opensubtitles.com/api/v1".to_owned()
 }
 
-fn default_pause_ms() -> u64 {
+pub(crate) fn default_pause_ms() -> u64 {
     250
 }
 

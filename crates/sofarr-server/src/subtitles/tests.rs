@@ -398,13 +398,13 @@ async fn switched_off_subtitles_search_nothing() {
         None,
     )
     .await;
-    assert!(s.app.opensubtitles.is_none());
+    assert!(s.app.opensubtitles().is_none());
     let report = run(&s.app, Scope::All, now()).await.expect("run");
     assert_eq!(report, super::RunReport::default());
     assert!(s.fake.lock().expect("lock").queries.is_empty());
     assert_eq!(crate::status::Job::Subtitles.interval(&s.app), None);
-    assert!(super::off_reason(&s.app.config).is_some_and(|r| r.contains("enabled = false")));
-    let without = crate::config::Config::parse("").expect("defaults");
+    assert!(super::off_reason(&s.app).is_some_and(|r| r.contains("enabled = false")));
+    let without = crate::testkit::app(crate::testkit::Library::Movies, "").await;
     assert!(super::off_reason(&without).is_some_and(|r| r.contains("[opensubtitles]")));
     // On by default with an account, every interval_hours.
     let on = Setup::new("on", LIVE, None).await;

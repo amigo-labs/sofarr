@@ -34,6 +34,7 @@ test.describe('navigation (AC-08)', () => {
       'Neu encodieren',
       'Backups',
       'System',
+      'Einstellungen',
     ]);
     await expect(nav.getByRole('link', { name: 'Übersicht' })).toHaveAttribute(
       'aria-current',

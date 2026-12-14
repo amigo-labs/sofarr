@@ -170,7 +170,7 @@ fn listed(need: &SubtitleNeed) -> bool {
 /// stored needs of an unmonitored item (a manual search, or monitored before) are not
 /// listed, as no scheduled run searches them.
 pub async fn overview(State(app): State<SharedApp>) -> Result<Json<SubtitleOverview>, ApiError> {
-    let reason = super::off_reason(&app.config);
+    let reason = super::off_reason(&app);
     let now = Timestamp::now();
     let items = library::items(&app).await?;
     let find = |file: FileRef| items.iter().find(|i| i.file == file);
@@ -303,7 +303,7 @@ async fn file_subtitles(app: &SharedApp, item: &Item) -> Result<Json<FileSubtitl
         .map(|n| needed(item, n))
         .collect();
     Ok(Json(FileSubtitles {
-        enabled: super::off_reason(&app.config).is_none(),
+        enabled: super::off_reason(app).is_none(),
         embedded,
         external,
         needed,
@@ -329,7 +329,7 @@ pub async fn file_subtitles_episode(
 }
 
 async fn search(app: &SharedApp, item: &Item) -> Result<Json<SubtitleSearchReport>, ApiError> {
-    if let Some(reason) = super::off_reason(&app.config) {
+    if let Some(reason) = super::off_reason(app) {
         return Err(ApiError::new(StatusCode::CONFLICT, reason));
     }
     match super::run(app, Scope::Manual(item.file), Timestamp::now()).await {

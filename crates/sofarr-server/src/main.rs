@@ -1,5 +1,6 @@
 //! amigo-sofarr server binary.
 
+mod access;
 mod add;
 mod add_api;
 mod api;
@@ -48,6 +49,8 @@ mod trailers;
 mod ui;
 mod wanted;
 
+#[cfg(test)]
+mod access_tests;
 #[cfg(test)]
 mod add_tests;
 #[cfg(test)]
@@ -354,7 +357,7 @@ async fn serve(config: Config) -> anyhow::Result<()> {
     trailers::spawn_schedule(&state);
     reencode::job::spawn_schedule(&state);
     for job in [Job::Rss, Job::Downloads, Job::ImportLists, Job::Refresh] {
-        let Some(every) = job.interval(&state) else {
+        let Some(every) = job.schedule(&state) else {
             continue;
         };
         let runner = Arc::clone(&state);
@@ -368,6 +371,10 @@ async fn serve(config: Config) -> anyhow::Result<()> {
             move || {
                 let app = Arc::clone(&runner);
                 async move {
+                    // Without the provider access it needs, a run does nothing.
+                    if !job.has_access(&app) {
+                        return Ok(());
+                    }
                     match job {
                         Job::Rss => app.rss_sync().await.map(|_| ()),
                         Job::Downloads => app.check_downloads().await.map(|_| ()),
@@ -495,7 +502,7 @@ async fn run_command(config: Config, command: Command) -> anyhow::Result<()> {
         }
         Command::RefreshSeries => {
             anyhow::ensure!(
-                app.config.tvdb.is_some(),
+                app.effective_access(access::Provider::Tvdb).is_some(),
                 "[tvdb] fehlt in der Konfiguration"
             );
             let report = app.refresh(false, true, true).await?;

@@ -24,7 +24,7 @@ pub use cache::{Cache, Failure};
 use crate::{api::ApiError, app::App};
 
 /// Answer while no TMDB key is configured (AC-15).
-pub const NO_TMDB: &str = "Entdecken braucht einen TMDB-Zugang: [tmdb] mit api_key in sofarr.toml eintragen und sofarr neu starten.";
+pub const NO_TMDB: &str = "Entdecken braucht einen TMDB-Zugang: unter Einstellungen eintragen oder [tmdb] in sofarr.toml.";
 
 /// TMDB answers of the discover and people pages.
 #[derive(Debug)]

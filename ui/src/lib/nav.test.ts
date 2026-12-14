@@ -15,6 +15,7 @@ describe('navigation', () => {
       'Neu encodieren',
       'Backups',
       'System',
+      'Einstellungen',
     ]);
   });
 
@@ -31,6 +32,7 @@ describe('navigation', () => {
       'Neu encodieren',
       'Backups',
       'System',
+      'Einstellungen',
     ]);
     const built = PAGES.map((p) => ({ ...p, built: p.href !== '/filme' }));
     expect(navPages(built).map((p) => p.label)).toEqual([
@@ -44,6 +46,7 @@ describe('navigation', () => {
       'Neu encodieren',
       'Backups',
       'System',
+      'Einstellungen',
     ]);
   });
 
@@ -59,7 +62,11 @@ describe('navigation', () => {
     expect(navGroups().map((g) => [g.label, g.heading, g.pages.map((p) => p.label)])).toEqual([
       ['Start', false, ['Übersicht', 'Entdecken']],
       ['Bibliothek', true, ['Filme', 'Serien', 'Kalender', 'Fehlend']],
-      ['Verwaltung', true, ['Sperrliste', 'Untertitel', 'Neu encodieren', 'Backups', 'System']],
+      [
+        'Verwaltung',
+        true,
+        ['Sperrliste', 'Untertitel', 'Neu encodieren', 'Backups', 'System', 'Einstellungen'],
+      ],
     ]);
   });
 

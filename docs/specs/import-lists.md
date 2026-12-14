@@ -118,7 +118,7 @@ Terms used below:
 | A selected movie is on the exclusion list | Never added, also not by a later sync |
 | A movie in the library that the list selects | Left unchanged (monitoring, profile and tags are not touched) |
 | TMDB answers for the credits but not for one movie | That movie is skipped (warning in the log), the rest is added (AC-07) |
-| `[tmdb]` missing while usable lists exist | The sync ends with the error `[tmdb] fehlt in der Konfiguration`; the schedule is off anyway (AC-09) |
+| No TMDB access (neither `[tmdb]` nor one saved in the UI, spec `ui-api-keys`) while usable lists exist | The sync ends with the error `TMDB ist nicht eingerichtet (Einstellungen oder [tmdb] in der Konfiguration)`; scheduled runs do nothing without it (AC-09) |
 
 ## Assumptions
 
