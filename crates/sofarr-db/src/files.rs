@@ -1,7 +1,7 @@
 //! Database files as a whole: consistent copies (`VACUUM INTO`), inspection of backup
 //! files and pending migrations (spec backups).
 
-use std::{borrow::Cow, path::Path};
+use std::path::Path;
 
 use sqlx::{
     Connection, SqliteConnection,
@@ -140,18 +140,13 @@ pub async fn snapshot_file(source: &Path, target: &Path) -> Result<()> {
 /// Creates a database with the migrations up to `version` only, as an older sofarr
 /// version left it (for tests of upgrades and restores).
 pub async fn create_at_version(path: &Path, version: i64) -> Result<()> {
-    let migrator = Migrator {
-        migrations: Cow::Owned(
-            MIGRATOR
-                .iter()
-                .filter(|m| m.version <= version)
-                .cloned()
-                .collect(),
-        ),
-        ignore_missing: false,
-        locking: true,
-        no_tx: false,
-    };
+    let migrator = Migrator::with_migrations(
+        MIGRATOR
+            .iter()
+            .filter(|m| m.version <= version)
+            .cloned()
+            .collect(),
+    );
     let options = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true)

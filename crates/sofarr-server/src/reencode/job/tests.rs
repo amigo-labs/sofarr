@@ -667,7 +667,7 @@ mod job {
              WHERE id % 1000 <= 75"
                 .to_owned(),
         ] {
-            sqlx::query(&statement)
+            sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                 .bind(&info_json)
                 .execute(db.pool())
                 .await

@@ -92,9 +92,9 @@ fn activity_from_row(row: &SqliteRow) -> Activity {
 
 async fn presentation(db: &Db, table: &str) -> Result<HashMap<i64, Presentation>> {
     type Row = (i64, String, Option<String>, Option<String>, Option<String>);
-    let rows: Vec<Row> = sqlx::query_as(&format!(
+    let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT id, added_at, poster_path, backdrop_path, overview FROM {table}"
-    ))
+    )))
     .fetch_all(db.pool())
     .await?;
     Ok(rows
@@ -140,11 +140,12 @@ impl Db {
             MediaRef::Movie(id) => ("movies", id),
             MediaRef::Series(id) => ("series", id),
         };
-        let path: Option<Option<String>> =
-            sqlx::query_scalar(&format!("SELECT poster_path FROM {table} WHERE id = ?"))
-                .bind(id)
-                .fetch_optional(self.pool())
-                .await?;
+        let path: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT poster_path FROM {table} WHERE id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(self.pool())
+        .await?;
         Ok(path.flatten())
     }
 
@@ -154,11 +155,12 @@ impl Db {
             MediaRef::Movie(id) => ("movies", id),
             MediaRef::Series(id) => ("series", id),
         };
-        let path: Option<Option<String>> =
-            sqlx::query_scalar(&format!("SELECT backdrop_path FROM {table} WHERE id = ?"))
-                .bind(id)
-                .fetch_optional(self.pool())
-                .await?;
+        let path: Option<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT backdrop_path FROM {table} WHERE id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(self.pool())
+        .await?;
         Ok(path.flatten())
     }
 
@@ -169,9 +171,9 @@ impl Db {
             MediaRef::Movie(id) => ("movies", id),
             MediaRef::Series(id) => ("series", id),
         };
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE {table} SET backdrop_path = ? WHERE id = ?"
-        ))
+        )))
         .bind(path)
         .bind(id)
         .execute(self.pool())
@@ -402,9 +404,9 @@ impl Db {
 
     /// The newest grabs and imports of movies and series, by their last change.
     pub async fn activity(&self, limit: u32) -> Result<Vec<Activity>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{ACTIVITY} ORDER BY updated_at DESC, grabbed_at DESC LIMIT ?"
-        ))
+        )))
         .bind(limit)
         .fetch_all(self.pool())
         .await?;
@@ -413,11 +415,11 @@ impl Db {
 
     /// Failed grabs and import problems (completed with a message) changed since `since`.
     pub async fn problems(&self, since: Timestamp) -> Result<Vec<Activity>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{ACTIVITY} WHERE updated_at >= ?
                 AND (status = 'failed' OR (status = 'completed' AND message IS NOT NULL))
              ORDER BY updated_at DESC"
-        ))
+        )))
         .bind(since.to_string())
         .fetch_all(self.pool())
         .await?;
@@ -426,10 +428,10 @@ impl Db {
 
     /// Grabs that still wait for the download client or the import.
     pub async fn active_activity(&self) -> Result<Vec<Activity>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{ACTIVITY} WHERE status IN ('queued', 'downloading', 'completed')
              ORDER BY grabbed_at"
-        ))
+        )))
         .fetch_all(self.pool())
         .await?;
         Ok(rows.iter().map(activity_from_row).collect())

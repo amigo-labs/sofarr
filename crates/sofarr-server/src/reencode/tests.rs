@@ -636,7 +636,7 @@ async fn reencode_candidates_large_library() {
                 .to_owned(),
         ];
         for statement in &statements {
-            sqlx::query(statement)
+            sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
                 .bind(series)
                 .bind(&info)
                 .execute(db.pool())
