@@ -158,7 +158,7 @@ pub fn files_below(folder: &Path) -> std::io::Result<Vec<(PathBuf, String)>> {
 }
 
 /// A name in the recycle bin that is not taken yet: `name`, `name (1)`, …
-fn free_in_bin(target: &Path) -> PathBuf {
+pub(crate) fn free_in_bin(target: &Path) -> PathBuf {
     if !exists(target) {
         return target.to_path_buf();
     }
@@ -175,11 +175,15 @@ fn free_in_bin(target: &Path) -> PathBuf {
         .unwrap_or_else(|| target.to_path_buf())
 }
 
-/// Moves a file; across file systems it is copied and the source removed.
-fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
+/// Moves a file; across file systems it is copied and the source removed. A copy that
+/// fails halfway leaves nothing behind.
+pub(crate) fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     match fs::rename(from, to) {
         Err(e) if e.kind() == ErrorKind::CrossesDevices => {
-            fs::copy(from, to)?;
+            if let Err(e) = fs::copy(from, to) {
+                let _ = fs::remove_file(to);
+                return Err(e);
+            }
             fs::remove_file(from)
         }
         other => other,

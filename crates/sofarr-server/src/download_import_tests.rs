@@ -512,6 +512,31 @@ async fn an_episode_upgrade_recycles_the_old_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// An extra without an episode in its name never replaces the episode of the download.
+#[tokio::test]
+async fn an_extra_does_not_replace_the_episode() {
+    let s = Services::start().await;
+    s.feed("idx", &[s.item(S1, "s1", 2_000_000_000)]);
+    let root = root("episode-extra");
+    let dir = download(
+        &root,
+        S1,
+        &[("kleine.insel.s01e02.mkv", 2048), ("featurette.mkv", 512)],
+    );
+    let (app, folder, _) = series_app(&s, &root).await;
+    app.rss_sync().await.expect("rss");
+    s.finish(77, S1, "SUCCESS/ALL", &format!("/remote/{S1}"));
+    assert_eq!(app.check_downloads().await.expect("check"), 1);
+    let sizes: Vec<u64> = std::fs::read_dir(folder.join("Staffel 01"))
+        .expect("season")
+        .map(|e| e.expect("entry").metadata().expect("meta").len())
+        .collect();
+    assert!(sizes.contains(&2048), "{sizes:?}");
+    assert!(!sizes.contains(&512), "{sizes:?}");
+    assert!(dir.join("featurette.mkv").is_file(), "left alone");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Spec download-import AC-11 (series): `sonarr_config_mediamanagement`'s minimum free
 /// space refuses an episode import unless the check is skipped.
 #[tokio::test]

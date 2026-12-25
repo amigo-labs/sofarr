@@ -10,6 +10,8 @@ use anyhow::Context;
 use sofarr_core::naming::{self, NamingConfig, NamingInput};
 use sofarr_db::{Movie, MovieFile};
 
+use crate::file_ops;
+
 const VIDEO_EXTENSIONS: &[&str] = &[
     "mkv", "mp4", "m4v", "avi", "m2ts", "ts", "wmv", "mov", "mpg", "mpeg", "webm",
 ];
@@ -162,8 +164,8 @@ pub fn movie_folder(root: &Path, input: &NamingInput, naming: &NamingConfig) -> 
 pub struct ImportPlan {
     pub source: PathBuf,
     pub destination: PathBuf,
-    /// The file being replaced, if any.
-    pub old_file: Option<PathBuf>,
+    /// The files being replaced: several when a double episode replaces two files.
+    pub old_files: Vec<PathBuf>,
 }
 
 pub fn plan(
@@ -202,7 +204,11 @@ pub fn plan(
     Ok(ImportPlan {
         source,
         destination: folder.join(format!("{stem}.{extension}")),
-        old_file: movie.file.as_ref().map(|f| folder.join(&f.relative_path)),
+        old_files: movie
+            .file
+            .iter()
+            .map(|f| folder.join(&f.relative_path))
+            .collect(),
     })
 }
 
@@ -215,22 +221,66 @@ pub fn free_space_mb(path: &Path) -> Option<u64> {
         .map(|bytes| bytes / (1024 * 1024))
 }
 
-/// Moves a file; across file systems it is copied and the source removed.
-fn move_file(from: &Path, to: &Path) -> anyhow::Result<()> {
-    match fs::rename(from, to) {
-        Ok(()) => Ok(()),
+/// Name the new video has in the target folder until the old files are out of the way;
+/// not a video name, so a disk scan ignores one that a crash left behind.
+fn staged_path(destination: &Path) -> anyhow::Result<PathBuf> {
+    let name = destination.file_name().context("Ziel ohne Namen")?;
+    Ok(destination.with_file_name(format!(".{}.sofarr-part", name.to_string_lossy())))
+}
+
+/// Brings the video next to its destination. Returns whether the source is still there
+/// (copied across file systems instead of moved).
+fn stage(source: &Path, staged: &Path) -> anyhow::Result<bool> {
+    match fs::rename(source, staged) {
+        Ok(()) => Ok(false),
         Err(e) if e.kind() == ErrorKind::CrossesDevices => {
-            fs::copy(from, to).with_context(|| format!("{} nicht kopierbar", from.display()))?;
-            fs::remove_file(from).with_context(|| format!("{} nicht löschbar", from.display()))
+            if let Err(e) = fs::copy(source, staged) {
+                let _ = fs::remove_file(staged);
+                return Err(e).with_context(|| format!("{} nicht kopierbar", source.display()));
+            }
+            Ok(true)
         }
         Err(e) => Err(e).with_context(|| {
             format!(
                 "{} nicht verschiebbar nach {}",
-                from.display(),
-                to.display()
+                source.display(),
+                staged.display()
             )
         }),
     }
+}
+
+/// Moves the files to the recycle bin or deletes them where none is set. On a failure
+/// the files already in the bin go back.
+fn retire(files: &[PathBuf], bin: Option<&Path>) -> anyhow::Result<()> {
+    let mut recycled: Vec<(&Path, PathBuf)> = Vec::new();
+    for old in files {
+        let result = match bin {
+            Some(bin) => recycle(old, bin).map(|target| recycled.push((old, target))),
+            None => {
+                fs::remove_file(old).with_context(|| format!("{} nicht löschbar", old.display()))
+            }
+        };
+        if let Err(e) = result {
+            for (from, target) in recycled.iter().rev() {
+                if let Err(e) = file_ops::move_file(target, from) {
+                    tracing::warn!(file = %target.display(), error = %e, "file not moved back from the recycle bin");
+                }
+            }
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Moves a file to the recycle bin under a free name; returns where it is now.
+fn recycle(old: &Path, bin: &Path) -> anyhow::Result<PathBuf> {
+    fs::create_dir_all(bin).with_context(|| format!("{} nicht anlegbar", bin.display()))?;
+    let target =
+        file_ops::free_in_bin(&bin.join(old.file_name().context("alte Datei ohne Namen")?));
+    file_ops::move_file(old, &target)
+        .with_context(|| format!("{} nicht in den Papierkorb verschiebbar", old.display()))?;
+    Ok(target)
 }
 
 /// Carries out a plan; returns the size of the imported file.
@@ -251,22 +301,37 @@ pub fn execute(plan: &ImportPlan, settings: &ImportSettings) -> anyhow::Result<u
         );
     }
     fs::create_dir_all(folder).with_context(|| format!("{} nicht anlegbar", folder.display()))?;
-    if let Some(old) = &plan.old_file
-        && old.exists()
-        && *old != plan.destination
-    {
-        match &settings.recycle_bin {
-            Some(bin) => {
-                fs::create_dir_all(bin)?;
-                let name = old.file_name().context("alte Datei ohne Namen")?;
-                move_file(old, &bin.join(name))?;
-            }
-            None => {
-                fs::remove_file(old).with_context(|| format!("{} nicht löschbar", old.display()))?
-            }
+    // The new video is complete in the target folder before an old file goes: a failed
+    // copy leaves the library as it was (spec download-import AC-10).
+    let staged = staged_path(&plan.destination)?;
+    let copied = stage(&plan.source, &staged)?;
+    let bin = settings.recycle_bin.as_deref();
+    let mut old_files: Vec<PathBuf> = Vec::new();
+    for old in &plan.old_files {
+        // The final rename replaces a file of the same name (spec download-import, edge
+        // cases).
+        if *old != plan.destination && old.exists() && !old_files.contains(old) {
+            old_files.push(old.clone());
         }
     }
-    move_file(&plan.source, &plan.destination)?;
+    let placed = retire(&old_files, bin).and_then(|()| {
+        fs::rename(&staged, &plan.destination)
+            .with_context(|| format!("{} nicht anlegbar", plan.destination.display()))
+    });
+    if let Err(e) = placed {
+        let undone = if copied {
+            fs::remove_file(&staged)
+        } else {
+            fs::rename(&staged, &plan.source)
+        };
+        if let Err(e) = undone {
+            tracing::warn!(file = %staged.display(), error = %e, "staged file not taken back");
+        }
+        return Err(e);
+    }
+    if copied && let Err(e) = fs::remove_file(&plan.source) {
+        tracing::warn!(file = %plan.source.display(), error = %e, "imported file not removed from the download");
+    }
     Ok(size)
 }
 
@@ -401,6 +466,63 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// Spec download-import AC-07: every replaced file goes to the bin, also one with the
+    /// name of the new file, and nothing already in the bin is overwritten.
+    #[test]
+    fn recycles_every_replaced_file_under_a_free_name() {
+        let root = temp_dir("recycle-all");
+        let (library, bin) = (root.join("lib"), root.join("bin"));
+        fs::create_dir_all(&library).expect("lib");
+        fs::create_dir_all(&bin).expect("bin");
+        fs::write(root.join("new.mkv"), b"new").expect("new");
+        fs::write(library.join("film.mkv"), b"old film").expect("old");
+        fs::write(library.join("second.mkv"), b"old second").expect("old");
+        fs::write(bin.join("film.mkv"), b"older film").expect("bin");
+        let plan = ImportPlan {
+            source: root.join("new.mkv"),
+            destination: library.join("neu.mkv"),
+            old_files: vec![library.join("film.mkv"), library.join("second.mkv")],
+        };
+        let settings = ImportSettings {
+            recycle_bin: Some(bin.clone()),
+            ..ImportSettings::default()
+        };
+        execute(&plan, &settings).expect("execute");
+        let read = |p: PathBuf| fs::read(p).expect("file");
+        assert_eq!(read(library.join("neu.mkv")), b"new");
+        assert_eq!(read(bin.join("film.mkv")), b"older film");
+        assert_eq!(read(bin.join("film (1).mkv")), b"old film");
+        assert_eq!(read(bin.join("second.mkv")), b"old second");
+        assert_eq!(fs::read_dir(&library).expect("lib").count(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Spec download-import AC-10: a failure leaves the library and the download as they were.
+    #[test]
+    fn a_failed_import_keeps_the_old_file_and_the_download() {
+        let root = temp_dir("failed");
+        let library = root.join("lib");
+        fs::create_dir_all(&library).expect("lib");
+        fs::write(root.join("new.mkv"), b"new").expect("new");
+        fs::write(library.join("old.mkv"), b"old").expect("old");
+        // A file where the recycle bin should be: the old file cannot go there.
+        fs::write(root.join("bin"), b"").expect("bin");
+        let plan = ImportPlan {
+            source: root.join("new.mkv"),
+            destination: library.join("film.mkv"),
+            old_files: vec![library.join("old.mkv")],
+        };
+        let settings = ImportSettings {
+            recycle_bin: Some(root.join("bin")),
+            ..ImportSettings::default()
+        };
+        assert!(execute(&plan, &settings).is_err());
+        assert_eq!(fs::read(library.join("old.mkv")).expect("old"), b"old");
+        assert_eq!(fs::read(root.join("new.mkv")).expect("new"), b"new");
+        assert_eq!(fs::read_dir(&library).expect("lib").count(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn removes_leftovers_without_videos() {
         let root = temp_dir("leftovers");
@@ -463,7 +585,7 @@ mod tests {
         let plan = ImportPlan {
             source: root.join("a.mkv"),
             destination: root.join("lib/a.mkv"),
-            old_file: None,
+            old_files: Vec::new(),
         };
         let settings = ImportSettings {
             minimum_free_space_mb: u64::MAX / 2,
@@ -495,7 +617,7 @@ mod tests {
             renamed.destination,
             library.join("Kleiner Garten (2019) Bluray-1080p.mkv")
         );
-        assert_eq!(renamed.old_file, None);
+        assert!(renamed.old_files.is_empty());
         // Without renaming the file keeps its own name; the extension is lower case.
         let naming = NamingConfig {
             rename_movies: false,
