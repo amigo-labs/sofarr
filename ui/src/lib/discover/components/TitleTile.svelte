@@ -73,8 +73,7 @@
     {#if rating !== null}
       <!-- A pending rating keeps an empty line (ui-polish AC-02). -->
       <span
-        class="rating"
-        class:pending={current.rating.state === 'pending'}
+        class={['rating', { pending: current.rating.state === 'pending' }]}
         data-testid="rating"
         aria-hidden="true">{rating.text}</span
       >

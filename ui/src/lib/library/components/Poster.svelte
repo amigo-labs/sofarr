@@ -29,7 +29,7 @@
   {/if}
   {#if show}
     <img
-      class:pending={!loaded}
+      class={{ pending: !loaded }}
       src={posterAddress(kind, id, size)}
       alt=""
       loading={size === 'list' ? 'lazy' : 'eager'}

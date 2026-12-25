@@ -18,9 +18,7 @@
 
 <button
   type="button"
-  class="monitor"
-  class:on={monitored}
-  class:icon
+  class={['monitor', { on: monitored, icon }]}
   aria-pressed={monitored}
   title={monitored
     ? 'Wird überwacht – klicken zum Ausschalten'
@@ -29,7 +27,7 @@
   onclick={ontoggle}
 >
   <Icon svg={monitored ? onIcon : offIcon} />
-  <span class:sr-only={icon}>Überwachen</span><span class="sr-only"> „{title}“</span>
+  <span class={{ 'sr-only': icon }}>Überwachen</span><span class="sr-only"> „{title}“</span>
 </button>
 
 <style>

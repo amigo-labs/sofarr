@@ -49,9 +49,7 @@
 
 {#snippet line()}
   <span
-    class="entry"
-    class:stacked={dot}
-    class:cut
+    class={['entry', { stacked: dot, cut }]}
     data-state={entry.state}
     data-testid="calendar-entry"
   >

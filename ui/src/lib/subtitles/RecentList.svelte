@@ -13,7 +13,7 @@
 {:else}
   <ul class="found">
     {#each recent as found (found.file_name)}
-      {@const href = itemHref(found.item)}
+      {const href = $derived(itemHref(found.item))}
       <li class="box-row" data-found={found.file_name}>
         <div class="head">
           {#if href === null}

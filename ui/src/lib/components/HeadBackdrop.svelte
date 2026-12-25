@@ -16,7 +16,12 @@
 </script>
 
 {#if sharp}
-  <div class="backdrop" class:band aria-hidden="true" data-testid="head-backdrop" data-kind="sharp">
+  <div
+    class={['backdrop', { band }]}
+    aria-hidden="true"
+    data-testid="head-backdrop"
+    data-kind="sharp"
+  >
     <img src={image} alt="" decoding="async" onerror={() => (failed = image)} />
     <div class="scrim"></div>
   </div>

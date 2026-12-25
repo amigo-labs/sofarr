@@ -78,7 +78,7 @@
 </PageHeader>
 
 {#if backups.data !== null}
-  {@const list = backups.data}
+  {const list = $derived(backups.data)}
   {#if list.last_error !== null}
     <Flash tone="danger">
       <p data-testid="backup-error">

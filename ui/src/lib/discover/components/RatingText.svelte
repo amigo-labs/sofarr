@@ -14,15 +14,14 @@
 
 {#if short !== null}
   <span
-    class="rating"
-    class:pending={rating.state === 'pending'}
+    class={['rating', { pending: rating.state === 'pending' }]}
     data-testid="rating"
     role="img"
     aria-label={short.full}
     title={short.full}>{short.text}</span
   >
 {:else if !compact && text !== null}
-  <span class="rating" class:pending={rating.state === 'pending'} data-testid="rating"
+  <span class={['rating', { pending: rating.state === 'pending' }]} data-testid="rating"
     >IMDb {text}{#if rating.state === 'pending'}<span class="sr-only">{' (Bewertung folgt)'}</span
       >{/if}</span
   >

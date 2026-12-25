@@ -45,7 +45,7 @@
 </svelte:head>
 
 {#if movie.data !== null}
-  {@const m = movie.data}
+  {const m = $derived(movie.data)}
   <DetailHead
     kind="movie"
     id={m.id}

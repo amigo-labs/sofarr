@@ -17,7 +17,7 @@
           <StatusLabel status={contactText(connection.state)} />
         </div>
         {#if connection.message !== null}
-          <p class:error-message={connection.state === 'error'}>{connection.message}</p>
+          <p class={{ 'error-message': connection.state === 'error' }}>{connection.message}</p>
         {/if}
         {#if connection.at !== null}
           <p class="muted">Letzter Kontakt: {dateTimeText(connection.at)}</p>

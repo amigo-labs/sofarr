@@ -106,9 +106,9 @@
     <strong>{count}</strong><span class="figure-label"><Icon svg={icon} />{label}</span>
   {/snippet}
   {#if linked}
-    <a class="figure ui-link" class:danger href="#{target}">{@render content()}</a>
+    <a class={['figure ui-link', { danger }]} href="#{target}">{@render content()}</a>
   {:else}
-    <span class="figure" class:danger>{@render content()}</span>
+    <span class={['figure', { danger }]}>{@render content()}</span>
   {/if}
 {/snippet}
 
@@ -131,15 +131,15 @@
       </button>
     </Flash>
   {/if}
-  {@const data = overview.data}
-  {@const problems = data.problems.length}
-  {@const shown = shownBoxes(data)}
-  {@const left = shown.queue || shown.upcoming}
-  {@const right = shown.problems || shown.activity}
-  {@const soon = upcomingTiles(data.upcoming, today)}
-  {@const newest = rowTiles(added)}
-  {@const wanted = rowTiles(missing)}
-  {@const rowsEmpty = soon.length === 0 && newest?.length === 0 && wanted?.length === 0}
+  {const data = $derived(overview.data)}
+  {const problems = $derived(data.problems.length)}
+  {const shown = $derived(shownBoxes(data))}
+  {const left = $derived(shown.queue || shown.upcoming)}
+  {const right = $derived(shown.problems || shown.activity)}
+  {const soon = $derived(upcomingTiles(data.upcoming, today))}
+  {const newest = $derived(rowTiles(added))}
+  {const wanted = $derived(rowTiles(missing))}
+  {const rowsEmpty = $derived(soon.length === 0 && newest?.length === 0 && wanted?.length === 0)}
   <ul class="figures" aria-label="Kennzahlen">
     <li>
       {@render figure(
@@ -197,7 +197,7 @@
   {#if !left && !right && rowsEmpty}
     <EmptyLine icon={checkIcon} text="Alles ruhig – keine Downloads, Probleme oder Termine." />
   {/if}
-  <div class="columns" class:single={!left || !right}>
+  <div class={['columns', { single: !left || !right }]}>
     {#if left}
       <div class="column">
         {#if shown.queue}

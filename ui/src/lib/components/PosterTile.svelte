@@ -42,12 +42,12 @@
   }: Props = $props();
 </script>
 
-<li {...rest} class={['poster-tile', className]} class:dimmed class:selected>
+<li {...rest} class={['poster-tile', className, { dimmed, selected }]}>
   <div class="frame">
     <a class="link" {href} {title} aria-label={name} bind:this={link}>
       <span class="poster-wrap">{@render poster()}</span>
     </a>
-    <div class="overlay" class:marked={mark !== null} data-testid="tile-overlay">
+    <div class={['overlay', { marked: mark !== null }]} data-testid="tile-overlay">
       {@render overlay()}
     </div>
     {#if mark !== null}

@@ -67,7 +67,7 @@
 
 <StatusGate title={KIND_TEXT[kind]}>
   {#if preview !== null && current !== null}
-    {@const p = preview}
+    {const p = $derived(preview)}
     <section class="head" data-testid="preview">
       <HeadBackdrop image={p.backdrop} />
       <div class="poster"><TmdbImage src={p.poster} name={p.title} lazy={false} /></div>
