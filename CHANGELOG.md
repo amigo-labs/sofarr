@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1](https://github.com/amigo-labs/sofarr/compare/v1.5.0...v1.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** keep the library whole when an import fails ([bb74bec](https://github.com/amigo-labs/sofarr/commit/bb74bec41c7fc9d09165812d0248db2f050eb2f4))
+* **server:** keep the library whole when an import fails; dependencies ([a12f4ef](https://github.com/amigo-labs/sofarr/commit/a12f4efab50c2292d386b08e7d8ea91c21d8b829))
+
 ## [1.5.0](https://github.com/amigo-labs/sofarr/compare/v1.4.1...v1.5.0) (2026-12-14)
 
 
