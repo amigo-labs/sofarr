@@ -52,21 +52,24 @@ deren Quellcode. Wenn du unsicher bist, ob etwas erlaubt ist: **anhalten und fra
 ## Konventionen
 
 - Code, Bezeichner, Kommentare und Log-Messages: Englisch.
-- Nutzersichtbare Texte (CLI-Ausgaben, Fehlermeldungen an den Nutzer, später die Web-UI): Deutsch.
+- Nutzersichtbare Texte (CLI-Ausgaben, Fehlermeldungen an den Nutzer, Web-UI): Deutsch.
 - Commits: Conventional Commits, Scope = Crate ohne Präfix, z. B. `feat(parser): detect remux`,
   `test(parity): add rss collector fixtures`.
 - Abweichungen vom Orakel sind entweder behoben oder als „Bewusste Abweichung“ bzw.
   „Annahme“ in `docs/parity.md` dokumentiert – nie stillschweigend.
 
-## Gates (vor jedem Commit, identisch zur CI)
+## Gates (wie in der CI)
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
+(cd ui && bun install --frozen-lockfile && bun run lint && bun run format:check && bun run check && bun run test && bun run build)
+cargo build -p sofarr-server --locked && (cd ui && bun run e2e)   # Playwright gegen das gebaute Binary
 ```
 
-Die Befehle stehen maschinenlesbar in `.agents/gates.json` (`stop`, `fast`, `full`); die
+`fast` (das Commit-Gate) enthält nur Formatierung, Clippy und die UI-Checks; Tests, UI-Build und
+e2e laufen erst in `full`. Die Befehle stehen maschinenlesbar in `.agents/gates.json` (`stop`, `fast`, `full`); die
 Claude-Code-Hooks führen sie aus. Eine Feature-Spec ist erst fertig, wenn `spec-check` sie
 abnimmt.
 
@@ -97,11 +100,20 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
   (Media-Infos aus Matroska- und MP4-Headern), `crates/sofarr-subtitles` (OpenSubtitles.com-Client,
   Movie-Hash, Ranking der Kandidaten, UTF-8, Jellyfin-Untertitelnamen), `crates/sofarr-server`
   (Binary `amigo-sofarr`: Config `config.rs`, Scheduler und Pipeline `app.rs`, API `api.rs`,
-  RSS `rss.rs`, Import `importer.rs`, Festplatten-Scan `rescan.rs`, Serien `series.rs`,
-  Media-Infos `media.rs`, Untertitel `subtitles.rs`, Import Lists, Orakel-Abgleiche `compare.rs` und `compare_media.rs`),
+  RSS `rss.rs`, Suche `search.rs`, Download-Prüfung `downloads.rs`, Fehlschläge `failures.rs`,
+  Import `importer.rs`, Dateiaktionen `file_ops.rs` und `library_files.rs`, Festplatten-Scan
+  `rescan.rs`, Serien `series.rs`, Bibliotheksseiten `library_*.rs`, Entdecken `discover/`,
+  Media-Infos `media.rs`, Untertitel `subtitles.rs`, Trailer `trailers/`, Re-Encode `reencode/`,
+  IMDb `imdb.rs`, Anmeldung `auth.rs` / `auth_net.rs` / `throttle.rs`, Anbieter-Zugänge `access.rs`
+  (D36), Backups `backups.rs`, eingebettete Web-UI `ui.rs`, Import Lists, Orakel-Abgleiche
+  `compare.rs` und `compare_media.rs`),
   `crates/sofarr-parity` (Orakel-Fixtures sammeln,
-  Matrix, Diff), `fixtures/` (Orakel), `Dockerfile`, `compose.example.yml`, CI unter
-  `.github/workflows/`.
+  Matrix, Diff), `ui/` (Web-UI: SvelteKit mit Svelte 5, statisch gebaut mit Bun und ins Binary
+  eingebettet; Seiten `src/routes/`, API-Client `src/lib/api/`, e2e-Tests `e2e/`, Näheres in
+  `ui/README.md`), `fixtures/` (Orakel), `Dockerfile`, `compose.example.yml`, CI und Release unter
+  `.github/workflows/` (`docs/RELEASING.md`). Generiert, nie von Hand ändern:
+  `ui/src/lib/api/generated/` (aus den Rust-Typen, `SOFARR_UPDATE_TYPES=1 cargo test`) und
+  `ui/src/theme/` (aus amigo-labs/website).
 - **Spec questions** — Filme, Serien oder beide? Welches Orakel belegt das Verhalten (Endpoint
   aus `sofarr.md` §5), oder ist es eine Annahme ohne Orakel? Verhalten im Shadow-Mode gegenüber
   dem Live-Modus? Neue Config-Keys in `sofarr.toml` (unbekannte Keys sind ein Fehler) mit
@@ -110,19 +122,23 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
   `sofarr-server`“. Front matter: `media: {movies | series | both | none}`,
   `oracle: {<endpoint> | none}`.
 - **AC subject** — „sofarr …“.
-- **Performance AC example** — „Ein RSS-Sync entscheidet 1.000 Releases gegen 2.500 Filme in
-  unter 2 s (`cargo test -p sofarr-server --release rss_sync_large_library`, gemessene Dauer
-  im Testoutput)“.
+- **Performance AC example** — „1,5 Millionen IMDb-Titel sind in unter 60 s geladen
+  (`cargo test -p sofarr-server --release imdb_load_full -- --nocapture`, gemessene Dauer im
+  Testoutput)“.
 - **Tests** — Unit-Tests inline (`#[cfg(test)]`); Integrationstests unter `crates/*/tests/`;
   Orakel-Harness mit Ratchet (`sofarr-parser/tests/oracle.rs`, `episode_oracle.rs`,
   `sofarr-parity/tests/release_oracle.rs`; Baselines `fixtures/*-baseline.toml` dürfen nur
   steigen); End-to-End-Tests im Server mit Fake-Diensten als axum-Router (Newznab, nzbget
   JSON-RPC; Muster in den Tests von `app.rs`); Tests mit privaten Fixtures skippen sauber.
-  Roter Einzellauf: `cargo test -p <crate> <test_name>`. `manual:` nur für Betrieb gegen
+  Web-UI: Vitest neben dem Code (`ui/src/**/*.test.ts`), Playwright unter `ui/e2e/` gegen das
+  gebaute Binary (vorher `bun run build` und `cargo build -p sofarr-server`).
+  Roter Einzellauf: `cargo test -p <crate> <test_name>`, in `ui/` `bunx vitest run <Datei>` oder
+  `bunx playwright test <Datei>`. `manual:` nur für Betrieb gegen
   echte Instanzen (Shadow-/Live-Betrieb, `compare-*` gegen laufendes Radarr/Sonarr, Anzeige
   in Jellyfin), festgehalten als `manual: {wer} prüfte {was}, {Datum}`.
-- **CI-only checks** — der Docker-Build (Job `docker` in `.github/workflows/ci.yml`). Ein AC,
-  das nur er belegt, trägt `CI: docker` hinter seiner Form; lokal prüft `docker build .`, wo
+- **CI-only checks** — der Release-Lauf von `imdb_load_full` (Job `check`) und der Docker-Build
+  (Job `docker` in `.github/workflows/ci.yml`). Ein AC,
+  das nur der Docker-Build belegt, trägt `CI: docker` hinter seiner Form; lokal prüft `docker build .`, wo
   Docker installiert ist.
 - **Build check** — `cargo check --workspace --locked`.
 - **Conventions** — die Abschnitte „Clean Room“, „Architekturregeln“, „Konventionen“ und
@@ -136,7 +152,7 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
 - **Sizing** — eine Session baut etwa einen M-Block (~400 geänderte Zeilen); was größer ist,
   wird vorher in mehrere Specs geteilt.
 - **Commits** — Conventional Commits, Scope = Crate ohne Präfix (`parser`, `core`, `indexer`,
-  `metadata`, `download`, `db`, `server`, `parity`), dazu `spec`, `ui`, `docker`. Ein Block, der
+  `metadata`, `download`, `db`, `mediainfo`, `subtitles`, `server`, `parity`), dazu `spec`, `ui`, `docker`. Ein Block, der
   mehrere Crates berührt, ist eine Commit-Serie, eine pro Scope. Fixtures und Baselines in
   eigenen `test(...)`-Commits; private Fixtures nie. Beispiel:
   `feat(db): blocklist for failed releases (AC-01, AC-02)`.
