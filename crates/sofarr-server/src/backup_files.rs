@@ -320,33 +320,6 @@ pub fn remove_file(path: &Path) -> io::Result<()> {
     fs::remove_file(path)
 }
 
-/// Paths whose deletion fails in tests.
-#[cfg(test)]
-pub mod undeletable {
-    use std::{
-        path::{Path, PathBuf},
-        sync::{Mutex, MutexGuard, PoisonError},
-    };
-
-    static PATHS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-
-    fn paths() -> MutexGuard<'static, Vec<PathBuf>> {
-        PATHS.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub fn add(path: &Path) {
-        paths().push(path.to_path_buf());
-    }
-
-    pub fn remove(path: &Path) {
-        paths().retain(|p| p != path);
-    }
-
-    pub fn holds(path: &Path) -> bool {
-        paths().iter().any(|p| p == path)
-    }
-}
-
 /// The exclusive lock a running server holds on `<db>.lock`.
 #[derive(Debug)]
 pub struct ServerLock {
@@ -468,4 +441,31 @@ pub async fn put_in_place(backup: &Path, db: &Path, now: Timestamp) -> io::Resul
         moved,
         replaced,
     })
+}
+
+/// Paths whose deletion fails in tests.
+#[cfg(test)]
+pub mod undeletable {
+    use std::{
+        path::{Path, PathBuf},
+        sync::{Mutex, MutexGuard, PoisonError},
+    };
+
+    static PATHS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+    fn paths() -> MutexGuard<'static, Vec<PathBuf>> {
+        PATHS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn add(path: &Path) {
+        paths().push(path.to_path_buf());
+    }
+
+    pub fn remove(path: &Path) {
+        paths().retain(|p| p != path);
+    }
+
+    pub fn holds(path: &Path) -> bool {
+        paths().iter().any(|p| p == path)
+    }
 }

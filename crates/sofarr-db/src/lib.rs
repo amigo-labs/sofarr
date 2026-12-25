@@ -421,10 +421,12 @@ impl Db {
     }
 
     pub async fn movie(&self, id: i64) -> Result<Option<Movie>> {
-        let row = sqlx::query(&format!("{MOVIE_SELECT} WHERE m.id = ?"))
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "{MOVIE_SELECT} WHERE m.id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
         let Some(row) = row else { return Ok(None) };
         let mut movie = movie_from_row(&row);
         movie.alternative_titles =

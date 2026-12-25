@@ -6,8 +6,12 @@
 </script>
 
 <span
-  class="label"
-  class:label-success={tone === 'success'}
-  class:label-danger={tone === 'danger'}
-  class:label-accent={tone === 'accent'}>{text}</span
+  class={[
+    'label',
+    {
+      'label-success': tone === 'success',
+      'label-danger': tone === 'danger',
+      'label-accent': tone === 'accent',
+    },
+  ]}>{text}</span
 >

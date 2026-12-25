@@ -95,7 +95,7 @@
   {:else}
     <ul class="box rows">
       {#each answer.entries as entry (entry.id)}
-        {@const link = href(entry)}
+        {const link = $derived(href(entry))}
         <li class="box-row row" data-testid="blocklist-entry">
           <div class="main">
             {#if link !== null}<a class="ui-link" href={link}>{entry.media_title}</a>{:else}<span

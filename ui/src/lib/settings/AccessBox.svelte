@@ -98,7 +98,7 @@
         <div class="field">
           <label for="{id}-{field.key}">{field.label}</label>
           {#if field.secret}
-            {@const state = secretOf(access, field.key as SecretField)}
+            {const state = $derived(secretOf(access, field.key as SecretField))}
             <div class="state">
               <span class="muted small" data-testid="secret-{field.key}">{secretText(state)}</span>
               {#if access.source === 'ui' && state?.set}

@@ -41,7 +41,7 @@
   <h2 id="trailer-title" class="box-header">Trailer</h2>
   <div class="box-row body">
     {#if trailer.data !== null}
-      {@const t = trailer.data}
+      {const t = $derived(trailer.data)}
       <p class="state">
         <StatusLabel status={STATUS_TEXT[t.status]} />
         {#if t.message !== null}<span data-testid="trailer-message">{t.message}</span>{/if}

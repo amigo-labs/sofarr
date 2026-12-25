@@ -153,7 +153,7 @@ impl Db {
     /// One movie or series with its trailer state; `None` if it is not in the library.
     pub async fn trailer_item(&self, media: MediaRef) -> Result<Option<TrailerItem>> {
         let (key, id) = column(media);
-        let row = sqlx::query(&format!("{ITEMS} WHERE i.{key} = ?"))
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!("{ITEMS} WHERE i.{key} = ?")))
             .bind(id)
             .fetch_optional(self.pool())
             .await?;
@@ -168,7 +168,7 @@ impl Db {
         now: Timestamp,
     ) -> Result<()> {
         let (key, id) = column(media);
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO trailers ({key}, state, language, video_key, file, message, attempts,
                 next_attempt, first_in_line, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -178,7 +178,7 @@ impl Db {
                 message = excluded.message, attempts = excluded.attempts,
                 next_attempt = excluded.next_attempt, first_in_line = excluded.first_in_line,
                 updated_at = excluded.updated_at"
-        ))
+        )))
         .bind(id)
         .bind(record.state.as_str())
         .bind(&record.language)
@@ -198,12 +198,12 @@ impl Db {
     /// the rest of its state stays.
     pub async fn put_trailer_first_in_line(&self, media: MediaRef, at: Timestamp) -> Result<()> {
         let (key, id) = column(media);
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO trailers ({key}, state, first_in_line, updated_at)
              VALUES (?, 'waiting', ?, ?)
              ON CONFLICT ({key}) DO UPDATE SET
                 first_in_line = excluded.first_in_line, updated_at = excluded.updated_at"
-        ))
+        )))
         .bind(id)
         .bind(at.to_string())
         .bind(at.to_string())

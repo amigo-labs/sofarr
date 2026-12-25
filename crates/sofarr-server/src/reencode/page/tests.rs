@@ -316,7 +316,7 @@ async fn reencode_page_large_library() {
         "INSERT INTO reencode_attempts (movie_id, title, path, runner, started_at, finished_at, outcome, reason, size_before) SELECT id, 't', 'p', 'server', '2026-11-01T00:00:00Z', '2026-11-01T01:00:00Z', 'failed', 'x', 100000 + id FROM movies".to_owned(),
         "INSERT INTO reencode_attempts (episode_file_id, title, path, runner, started_at, finished_at, outcome, size_before, size_after) SELECT id, 't', 'p', 'server', '2026-11-01T00:00:00Z', '2026-11-01T01:00:00Z', 'replaced', 90000, 50000 + id FROM episode_files WHERE id % 1000 <= 75".to_owned(),
     ] {
-        sqlx::query(&statement).bind(&info_json).execute(db.pool()).await.expect("bulk insert");
+        sqlx::query(sqlx::AssertSqlSafe(statement.as_str())).bind(&info_json).execute(db.pool()).await.expect("bulk insert");
     }
     let started = Instant::now();
     let page = answer(&env.app, Timestamp::now()).await.expect("answer");

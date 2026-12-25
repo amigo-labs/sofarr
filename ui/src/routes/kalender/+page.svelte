@@ -143,9 +143,7 @@
       <ol class="days">
         {#each monthDays as d (d.day)}
           <li
-            class="cell"
-            class:today={d.day === now}
-            class:empty={d.entries.length === 0}
+            class={['cell', { today: d.day === now, empty: d.entries.length === 0 }]}
             data-day={d.day}
             data-outside={d.outside ? '' : undefined}
           >
@@ -169,7 +167,7 @@
   {:else}
     <ol class="days week">
       {#each weekDays as d (d.day)}
-        <li class="column" class:today={d.day === now} data-day={d.day}>
+        <li class={['column', { today: d.day === now }]} data-day={d.day}>
           <h3>
             {dayTitle(d.day)}{#if d.day === now}&nbsp;· heute{/if}
           </h3>

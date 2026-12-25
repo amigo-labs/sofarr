@@ -154,7 +154,7 @@
   {:else if shelves !== null}
     <FreshnessNote part="notice" freshness={shelves.freshness} />
     {#if shelves.hero !== null}
-      {@const hero = shelves.hero}
+      {const hero = $derived(shelves.hero)}
       <DiscoverHero
         {hero}
         state={states.of(hero)}

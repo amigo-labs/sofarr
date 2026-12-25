@@ -79,7 +79,7 @@
   </div>
   <ul class="episodes">
     {#each season.episodes as episode (episode.id)}
-      {@const code = episodeCode(episode.season, episode.number)}
+      {const code = $derived(episodeCode(episode.season, episode.number))}
       <li class="box-row episode" data-episode={code}>
         <div class="line">
           <span class="code">{code}</span>

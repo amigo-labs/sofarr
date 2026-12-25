@@ -172,11 +172,11 @@ impl Db {
     /// Own subtitles of a file, or of every file.
     pub async fn own_subtitles(&self, file: Option<FileRef>) -> Result<Vec<OwnSubtitle>> {
         let (movie_id, episode_file_id) = file.map_or((None, None), ids);
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {OWN_COLUMNS} FROM subtitles
              WHERE ? IS NULL OR movie_id IS ? AND episode_file_id IS ?
              ORDER BY id"
-        ))
+        )))
         .bind(file.is_some().then_some(1))
         .bind(movie_id)
         .bind(episode_file_id)
@@ -187,10 +187,10 @@ impl Db {
 
     /// Own subtitles recorded at or after `since`, newest first.
     pub async fn own_subtitles_since(&self, since: Timestamp) -> Result<Vec<OwnSubtitle>> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {OWN_COLUMNS} FROM subtitles WHERE created_at >= ?
              ORDER BY created_at DESC, id DESC"
-        ))
+        )))
         .bind(since.to_string())
         .fetch_all(self.pool())
         .await?;
@@ -282,11 +282,11 @@ impl Db {
     /// Needed subtitles of a file, or of every file.
     pub async fn subtitle_needs(&self, file: Option<FileRef>) -> Result<Vec<SubtitleNeed>> {
         let (movie_id, episode_file_id) = file.map_or((None, None), ids);
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {NEED_COLUMNS} FROM subtitle_needs
              WHERE ? IS NULL OR movie_id IS ? AND episode_file_id IS ?
              ORDER BY movie_id, episode_file_id, language, kind = 'forced'"
-        ))
+        )))
         .bind(file.is_some().then_some(1))
         .bind(movie_id)
         .bind(episode_file_id)

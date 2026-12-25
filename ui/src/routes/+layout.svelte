@@ -56,7 +56,7 @@
 </script>
 
 <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
-<div class="app" class:with-sidebar={showNav}>
+<div class={['app', { 'with-sidebar': showNav }]}>
   <AppNav
     pathname={page.url.pathname}
     {showNav}

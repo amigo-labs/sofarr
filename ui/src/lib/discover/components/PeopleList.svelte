@@ -19,7 +19,7 @@
   let { people, links = true, label, strip = false }: Props = $props();
 </script>
 
-<ul class="people" class:strip aria-label={label}>
+<ul class={['people', { strip }]} aria-label={label}>
   {#each people as person, i (`${person.id}-${i}`)}
     <li class="person">
       <TmdbImage src={person.photo} name={person.name} shape="photo" />

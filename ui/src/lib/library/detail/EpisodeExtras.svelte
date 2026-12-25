@@ -31,7 +31,7 @@
     aria-controls="{id}-file"
     onclick={() => (fileOpen = !fileOpen)}
   >
-    <span class="chevron" class:open={fileOpen}><Icon svg={chevronIcon} /></span>Datei<span
+    <span class={['chevron', { open: fileOpen }]}><Icon svg={chevronIcon} /></span>Datei<span
       class="sr-only"
     >
       von {title}</span
@@ -44,7 +44,7 @@
     aria-controls="{id}-subtitles"
     onclick={() => (subtitlesOpen = !subtitlesOpen)}
   >
-    <span class="chevron" class:open={subtitlesOpen}><Icon svg={chevronIcon} /></span
+    <span class={['chevron', { open: subtitlesOpen }]}><Icon svg={chevronIcon} /></span
     >Untertitel<span class="sr-only"> von {title}</span>
   </button>
 </div>

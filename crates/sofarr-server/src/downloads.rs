@@ -420,6 +420,10 @@ impl App {
         {
             tracing::warn!(download = %item.name, error = %e, "removing from history failed");
         }
+        if !own_folder(download, item) {
+            tracing::warn!(folder = %download.display(), download = %item.name, "folder not deleted: not named after the download");
+            return;
+        }
         let dir = download.to_path_buf();
         match tokio::task::spawn_blocking(move || importer::remove_leftovers(&dir)).await {
             Ok(Ok(true)) => tracing::info!(folder = %download.display(), "download folder removed"),
@@ -464,7 +468,7 @@ impl App {
         let size = tokio::task::spawn_blocking(move || importer::execute(&plan_clone, &settings))
             .await
             .context("Import abgebrochen")??;
-        if let Some(folder) = plan.old_file.as_deref().and_then(std::path::Path::parent) {
+        if let Some(folder) = plan.old_files.first().and_then(|f| f.parent()) {
             self.remove_old_subtitles(FileRef::Movie(movie.id), folder.to_path_buf(), recycle_bin)
                 .await;
         }
@@ -509,7 +513,7 @@ fn replaced_episode_files(
     episode_ids: &[i64],
     plan: &importer::ImportPlan,
 ) -> Vec<(i64, std::path::PathBuf)> {
-    if plan.old_file.is_none() {
+    if plan.old_files.is_empty() {
         return Vec::new();
     }
     let mut out: Vec<(i64, std::path::PathBuf)> = Vec::new();

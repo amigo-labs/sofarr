@@ -53,8 +53,7 @@
     <button
       bind:this={filterButton}
       type="button"
-      class="am-btn filter-button"
-      class:active={chips.length > 0}
+      class={['am-btn filter-button', { active: chips.length > 0 }]}
       aria-expanded={open}
       aria-controls="entdecken-filter"
       onclick={() => (open = !open)}

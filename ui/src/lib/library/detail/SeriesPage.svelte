@@ -45,7 +45,7 @@
 </svelte:head>
 
 {#if series.data !== null}
-  {@const s = series.data}
+  {const s = $derived(series.data)}
   <DetailHead
     kind="series"
     id={s.id}

@@ -112,7 +112,7 @@ impl Db {
 
     /// All blocklist entries (for the decisions).
     pub async fn blocks(&self) -> Result<Vec<BlockEntry>> {
-        let rows = sqlx::query(&format!("{SELECT} ORDER BY b.id"))
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY b.id")))
             .fetch_all(self.pool())
             .await?;
         Ok(rows.iter().map(entry_from_row).collect())
@@ -121,9 +121,9 @@ impl Db {
     /// One page of the blocklist, newest first (pages counted from 1), and the total.
     pub async fn block_page(&self, page: u32, page_size: u32) -> Result<(Vec<BlockEntry>, u64)> {
         let offset = i64::from(page.saturating_sub(1)) * i64::from(page_size);
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "{SELECT} ORDER BY b.blocklisted_at DESC, b.id DESC LIMIT ? OFFSET ?"
-        ))
+        )))
         .bind(page_size)
         .bind(offset)
         .fetch_all(self.pool())

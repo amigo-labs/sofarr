@@ -16,7 +16,7 @@
   let { cards, stateOf, noteOf, canAdd, onadd, row = false, label }: Props = $props();
 </script>
 
-<ul class="tiles" class:row aria-label={label}>
+<ul class={['tiles', { row }]} aria-label={label}>
   {#each cards as card (`${card.kind}/${card.tmdb_id}`)}
     <TitleTile {card} state={stateOf(card)} note={noteOf?.(card) ?? null} {canAdd} {onadd} />
   {/each}

@@ -50,9 +50,7 @@
 {/snippet}
 
 <ul
-  class="items"
-  class:grid={view === 'poster'}
-  class:selecting={selected.size > 0}
+  class={['items', { grid: view === 'poster', selecting: selected.size > 0 }]}
   data-testid="library-items"
 >
   {#each rows as row (row.id)}
@@ -100,9 +98,7 @@
       </PosterTile>
     {:else}
       <li
-        class="item"
-        class:selected={selected.has(row.id)}
-        class:unmonitored={!row.monitored}
+        class={['item', { selected: selected.has(row.id), unmonitored: !row.monitored }]}
         data-id={row.id}
       >
         <div class="poster-wrap">

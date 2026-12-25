@@ -641,7 +641,7 @@ pub fn plan_episode_import(
         .iter()
         .filter(|e| grab.episode_ids.contains(&e.id))
         .collect();
-    let mut plans = Vec::new();
+    let mut plans: Vec<(importer::ImportPlan, Vec<i64>)> = Vec::new();
     for video in videos {
         let name = video
             .file_stem()
@@ -668,6 +668,15 @@ pub fn plan_episode_import(
             tracing::debug!(file = %video.display(), "no episode for file");
             continue;
         }
+        // Largest first: a smaller video of the same episode is an extra or a duplicate
+        // and must not replace the episode just planned.
+        if eps
+            .iter()
+            .any(|e| plans.iter().any(|(_, ids)| ids.contains(&e.id)))
+        {
+            tracing::info!(file = %video.display(), "skipped: a larger video holds the episode");
+            continue;
+        }
         let stem = if naming.rename_episodes {
             episode_name(
                 series,
@@ -686,15 +695,18 @@ pub fn plan_episode_import(
             .unwrap_or("mkv")
             .to_ascii_lowercase();
         let folder = season_folder(series, eps[0].data.season, naming);
-        let old_file = eps
-            .iter()
-            .find_map(|e| e.file.as_ref())
-            .map(|f| PathBuf::from(&series.data.path).join(&f.relative_path));
+        let mut old_files: Vec<PathBuf> = Vec::new();
+        for file in eps.iter().filter_map(|e| e.file.as_ref()) {
+            let old = PathBuf::from(&series.data.path).join(&file.relative_path);
+            if !old_files.contains(&old) {
+                old_files.push(old);
+            }
+        }
         plans.push((
             importer::ImportPlan {
                 source: video,
                 destination: folder.join(format!("{stem}.{ext}")),
-                old_file,
+                old_files,
             },
             eps.iter().map(|e| e.id).collect(),
         ));

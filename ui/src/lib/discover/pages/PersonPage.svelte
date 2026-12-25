@@ -75,7 +75,7 @@
 
 <StatusGate title="Person">
   {#if person !== null}
-    {@const p = person}
+    {const p = $derived(person)}
     <section class="head">
       <div class="photo"><TmdbImage src={p.photo} name={p.name} shape="photo" lazy={false} /></div>
       <div class="text">

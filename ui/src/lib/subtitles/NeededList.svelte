@@ -39,7 +39,7 @@
 {:else}
   <ul class="files">
     {#each groups as group (group.key)}
-      {@const href = itemHref(group.item)}
+      {const href = $derived(itemHref(group.item))}
       <li class="box-row" data-file={group.key}>
         <div class="head">
           {#if href === null}

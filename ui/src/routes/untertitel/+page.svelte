@@ -45,7 +45,7 @@
 </svelte:head>
 
 {#if overview.data !== null}
-  {@const o = overview.data}
+  {const o = $derived(overview.data)}
   <PageHeader title="Untertitel" />
   {#if o.reason !== null}
     <Flash tone="warning">

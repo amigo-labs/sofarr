@@ -61,8 +61,8 @@
 <PageHeader title="Neu encodieren" />
 
 {#if page.data !== null}
-  {@const p = page.data}
-  {@const blocked = encodeBlocked(p)}
+  {const p = $derived(page.data)}
+  {const blocked = $derived(encodeBlocked(p))}
   {#if page.failure !== null && loadedAt !== null}
     <Flash tone="danger">
       <p data-testid="reencode-stale">
@@ -113,8 +113,8 @@
     {#if p.candidates.length > 0}
       <ul class="list">
         {#each p.candidates as c (key(c))}
-          {@const href = candidateHref(c)}
-          {@const k = key(c)}
+          {const href = $derived(candidateHref(c))}
+          {const k = $derived(key(c))}
           <li class="box-row item" data-candidate={c.title}>
             <div class="what">
               {#if href === null}
