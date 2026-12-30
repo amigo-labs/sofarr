@@ -2,26 +2,26 @@
   "$comment": "Written by .agents/sync.mjs. Do not edit.",
   "source": "https://github.com/amigo-labs/skills.git",
   "ref": "main",
-  "commit": "3c9d9c9b50d7f3b727425d0d96dbb60a235d191c",
+  "commit": "c255064d8b592ceb267a11c19d5429b01cadd968",
   "files": {
-    ".agents/skills/spec/SKILL.md": "c95d670f974658909a53d32dd8b88a1af4cef497d01c212e236c25a2729a763a",
-    ".agents/skills/spec-build/SKILL.md": "4da095a5cc0195a85ce6cdb46d77fce7b817ec86e620a2b064e671b423f1e8d9",
+    ".agents/skills/spec/SKILL.md": "6e2f93b665a2f0c6b0584f1dcfb4ee6d826123df379645025b022fcecbf49f60",
+    ".agents/skills/spec-build/SKILL.md": "1ddcae25337fbb30bdf95ae9d7b77757abddbdf6813fa4e98e8c93eff54e1a40",
     ".agents/skills/spec-check/SKILL.md": "d4c98882d7b92739b6d986279cd69361a978a9f9cfcf432bd0f85980e8eaeb75",
     ".agents/skills/spec-extract/SKILL.md": "abf65cebb0d9001f51cb6e5b8c104e0a474a2d59e3bbcab56f0271d7aa5d9dcd",
-    ".agents/skills/spec-fix/SKILL.md": "ef0edf45061f4c82d7cddd17c4b6616640e74202e88cb80b3f86e3dfcf698e8e",
+    ".agents/skills/spec-fix/SKILL.md": "116e818c7a846c2a86786bb2e41b512818fdca65abb7162907637c29e248f7de",
     ".agents/skills/qa/SKILL.md": "02f0f4ca84130cc26a74fddeb588a99aa4b53a622b3faecc7b78fe840d01b20e",
     ".agents/skills/qa/scripts/commit-mode.mjs": "1edc8f1c327481303c90626ff88d64cd0967c4b2813ef8e7e98b58238d913651",
     ".agents/skills/qa/scripts/gates.mjs": "4ae379166801818af0ee964cb6554751479fd6c3ed3e925640e9486c89464cd9",
-    ".agents/skills/qa/scripts/lib.mjs": "5d6c863a7b4065937098328ab94632ff83743b58de5e13ed44f74d9294044d3b",
+    ".agents/skills/qa/scripts/lib.mjs": "fcc959bc99f1e5cfe55e42da3141b516c5e654b7163f8c703e0fe17e245451bf",
     ".agents/skills/qa/scripts/open-specs.mjs": "53edc80d6e6cbcab1b64e90cdd9f633c0a1bca67f8d92df316b03d9eba9c5f2d",
-    ".claude/hooks/commit-gate.mjs": "21c6c1bce3da6d3f5390e24ff39dfaaf1c128823eef886a76a1bd082d884d4ae",
+    ".claude/hooks/commit-gate.mjs": "452fd346a1c1640107c564dc597adcfbb71058b6f68ccd7b0926d5be138ec70f",
     ".claude/hooks/guard.mjs": "cd8b046fbe95487b0b8804120dcbc186c6722a8f222902757d7a0cb0f1483661",
-    ".claude/hooks/hook-lib.mjs": "3df88c6f0d28e132b57adaf5fddcfb8b0f26082234fc3c1259416b3a4bbfec28",
+    ".claude/hooks/hook-lib.mjs": "19e789287025804ac0cb780ce987c716b92083a14ff08278b15e013ac1a93097",
     ".claude/hooks/session-start.mjs": "c5b176f0ab03645a104011b5a4ccb0f79bd4c196e7b6b1ade03168693b7e6ad7",
-    ".claude/hooks/stop-gate.mjs": "9dc8c2357b544e5a47a7531f8ab4d1e17bbfe0a3de47189f01b2bb505d82d00d",
-    ".agents/sync.mjs": "bb7db4330b1ec67cd2adcf67650c66afeee446989c3636049f9ca07b9e957a70"
+    ".claude/hooks/stop-gate.mjs": "a5109083b75bd13b54201ee5f7e01c412191aac09687f68a6ccdaa5dd96e6e1d",
+    ".agents/sync.mjs": "a3bbb53c252fe8701b54bfaf6a19aa14bd3ca6a72b0f2bb5689d5df6c7182d0a"
   },
   "blocks": {
-    "spec-workflow": "bbcaf3da1ff2864c99a3bae555f84e14d354eea808a877edccbdf74ddff39b77"
+    "spec-workflow": "abd7b97bdc56005a7a509f634403e6fae27ca436f076a621919574bb60755496"
   }
 }

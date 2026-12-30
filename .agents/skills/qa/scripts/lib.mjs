@@ -125,10 +125,17 @@ function dependencies(gates) {
  * ok | failed | timeout | skipped; `onSettled` sees each one as it finishes.
  * Every gate runs at most `timeoutMs`; with `perGateTimeouts` a gate's own
  * `timeoutMinutes` replaces that limit. The hooks leave it off: their budget
- * is theirs, whatever a gate of the full list may take.
+ * is theirs, whatever a gate of the full list may take. They set `budgetMs`
+ * instead, the time for the whole list: gates that wait for each other share
+ * it, so the hook answers before its own time limit kills it.
  */
-export function runGates(dir, gates, { timeoutMs, perGateTimeouts = false, onSettled = () => {} }) {
+export function runGates(dir, gates, { timeoutMs, budgetMs, perGateTimeouts = false, onSettled = () => {} }) {
   const needs = dependencies(gates);
+  const deadline = budgetMs === undefined ? Infinity : Date.now() + budgetMs;
+  const limitOf = gate => {
+    const own = perGateTimeouts ? gateTimeoutMs(gate, timeoutMs) : (timeoutMs ?? budgetMs);
+    return Math.max(1, Math.min(own, deadline - Date.now()));
+  };
   const results = gates.map(() => undefined);
   let running = 0;
 
@@ -151,7 +158,7 @@ export function runGates(dir, gates, { timeoutMs, perGateTimeouts = false, onSet
           } else if (needs[index].every(need => results[need]?.status === 'ok')) {
             results[index] = { gate, status: 'running' };
             running++;
-            runGate(dir, gate, perGateTimeouts ? gateTimeoutMs(gate, timeoutMs) : timeoutMs).then(result => {
+            runGate(dir, gate, limitOf(gate)).then(result => {
               running--;
               finish(index, result);
               schedule();
@@ -169,6 +176,16 @@ export function runGates(dir, gates, { timeoutMs, perGateTimeouts = false, onSet
 
     schedule();
   });
+}
+
+/**
+ * Whether a red gate failed on a file another program holds open (a running
+ * dev server, an open IDE). "os error 32" means that only on Windows; on Unix
+ * it is a broken pipe, an ordinary failure.
+ */
+export function failedOnLock(result, platform = process.platform) {
+  const pattern = platform === 'win32' ? /being used by another process|EBUSY|os error 32\b/i : /EBUSY/;
+  return result.status === 'failed' && pattern.test(result.output);
 }
 
 /** The lines of a gate's output that name the errors, or its last lines if none does. */

@@ -51,7 +51,7 @@ If the user says at the first question that they want no spec ("just do it"), st
 
 ## Step 3: Write
 
-Write the spec to `docs/specs/$0.md` (template below). Size it per **Sizing**: a feature too big for a few sessions is split into several specs before writing. Add it to the spec index (order table, or remove its backlog row); create `docs/specs/README.md` if the repository has no index yet.
+Write the spec to `docs/specs/$0.md` (template below). Size it per **Sizing**: a feature too big to review as one pull request is split into several specs before writing. Add it to the spec index (order table, or remove its backlog row); create `docs/specs/README.md` if the repository has no index yet.
 
 ## Step 4: Clarification pass
 

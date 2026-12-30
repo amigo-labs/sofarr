@@ -9,7 +9,9 @@
 // - Files going into the commit: the staged ones, plus every changed tracked
 //   file for `git commit -a` / `--all`. When the same command stages files
 //   first (`git add … && git commit …`), the hook runs before that `git add`,
-//   so every uncommitted path counts.
+//   so every uncommitted path counts. With nothing staged at all the commit
+//   takes its files from the command line (`git commit <path>`), so every
+//   changed tracked file counts.
 // - A gate that runs into the time limit refuses the commit too: an unchecked
 //   commit is not a green one. The message points to `gates.mjs fast`, which
 //   has no such limit; a green run there lets the next commit through.
@@ -22,6 +24,7 @@ import {
   commitPaths,
   errorLines,
   expandGates,
+  failedOnLock,
   gateApplies,
   lastGreen,
   loadGates,
@@ -35,8 +38,8 @@ import {
 } from './hook-lib.mjs';
 
 const MAX_ERROR_LINES = 30;
-const COMMAND_TIMEOUT_MS = Number(process.env.COMMIT_GATE_TIMEOUT_MS) || 240000;
-const LOCK_PATTERN = /being used by another process|EBUSY|os error 32/i;
+// For all gates together, below the hook's own `timeout` in .claude/settings.json (300 s)
+const BUDGET_MS = Number(process.env.COMMIT_GATE_TIMEOUT_MS) || 240000;
 // `git commit`, also with options before the subcommand (`git -C dir commit`)
 const GIT_COMMIT = /(^|[;&|(\s])git(\s+(-C\s+\S+|-c\s+\S+|--[\w-]+(=\S+)?))*\s+commit(?![\w-])/;
 // `git add` / `rm` / `mv` in the same command, before the commit
@@ -59,12 +62,13 @@ try {
   const tree = treeState(dir);
   if (!fast?.length || !tree || lastGreen(dir, 'fast') === tree.hash) process.exit(0);
 
-  const paths = STAGES_IN_COMMAND.test(command) ? (uncommittedPaths(dir) ?? []) : commitPaths(dir, { allTracked: ALL_TRACKED.test(command) });
+  let paths = STAGES_IN_COMMAND.test(command) ? (uncommittedPaths(dir) ?? []) : commitPaths(dir, { allTracked: ALL_TRACKED.test(command) });
+  if (paths.length === 0) paths = commitPaths(dir, { allTracked: true });
   const selected = expandGates(dir, fast.filter(gate => gateApplies(gate, paths)), paths);
   if (selected.length === 0) process.exit(0);
 
-  const results = await runGates(dir, selected, { timeoutMs: COMMAND_TIMEOUT_MS });
-  const red = results.filter(result => result.status === 'failed' && !LOCK_PATTERN.test(result.output));
+  const results = await runGates(dir, selected, { budgetMs: BUDGET_MS });
+  const red = results.filter(result => result.status === 'failed' && !failedOnLock(result));
   const timedOut = results.filter(result => result.status === 'timeout');
   if (red.length === 0 && timedOut.length === 0) {
     if (selected.length === fast.length && results.every(result => result.status === 'ok')) recordGreen(dir, 'fast', tree.hash);
@@ -86,7 +90,7 @@ try {
       ]),
       ...timedOut.flatMap(result => [
         '',
-        `Quality gate "${result.gate.name}" ran past ${Math.round(COMMAND_TIMEOUT_MS / 1000)} s (${result.gate.command}).`,
+        `Quality gate "${result.gate.name}" ran past ${Math.round(BUDGET_MS / 1000)} s (${result.gate.command}).`,
         'Run `node .agents/skills/qa/scripts/gates.mjs fast` (no time limit, e.g. in the background); when it is green on this tree, commit again and the gate lets it through.',
       ]),
       ...(skipped.length > 0 ? ['', `Not run because a gate before them is red: ${skipped.join(', ')}`] : []),
