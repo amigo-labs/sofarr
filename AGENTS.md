@@ -61,17 +61,13 @@ deren Quellcode. Wenn du unsicher bist, ob etwas erlaubt ist: **anhalten und fra
 ## Gates (wie in der CI)
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-(cd ui && bun install --frozen-lockfile && bun run lint && bun run format:check && bun run check && bun run test && bun run build)
-cargo build -p sofarr-server --locked && (cd ui && bun run e2e)   # Playwright gegen das gebaute Binary
+node .agents/skills/qa/scripts/gates.mjs fast   # vor jedem Commit: Formatierung, Clippy, UI-Checks
+node .agents/skills/qa/scripts/gates.mjs full   # dazu Tests, UI-Build und Playwright gegen das gebaute Binary
 ```
 
-`fast` (das Commit-Gate) enthält nur Formatierung, Clippy und die UI-Checks; Tests, UI-Build und
-e2e laufen erst in `full`. Die Befehle stehen maschinenlesbar in `.agents/gates.json` (`stop`, `fast`, `full`); die
-Claude-Code-Hooks führen sie aus. Eine Feature-Spec ist erst fertig, wenn `spec-check` sie
-abnimmt.
+Die einzelnen Befehle stehen in `.agents/gates.json`; die UI-Befehle brauchen einmal
+`bun install --frozen-lockfile` in `ui/`. Tests laufen erst in `full`: Ein grünes `fast` sagt
+nichts über das Verhalten.
 
 ## Secrets & private Daten
 
@@ -92,28 +88,18 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
 - **Decisions** — eine Zeile im Entscheidungslog `docs/specs/sofarr.md` §9 (fortlaufend `D<n>`);
   eine bewusste Abweichung von Radarr/Sonarr zusätzlich in `docs/parity.md`
   („Bewusste Abweichungen“), eine Annahme ohne Orakel in „Annahmen ab Phase 3“.
-- **Code map** — `crates/sofarr-parser` (Release-Namen: Tokenizer, Klassifikation, Titel,
-  Episoden), `crates/sofarr-core` (Qualities, Profile, Custom Formats, Decision Engine,
-  Upgrades, Verfügbarkeit, Naming, Serien-Regeln), `crates/sofarr-indexer` (Newznab),
-  `crates/sofarr-metadata` (TMDB, TVDB), `crates/sofarr-download` (`DownloadClient`, nzbget),
-  `crates/sofarr-db` (SQLite, Migrationen unter `migrations/`), `crates/sofarr-mediainfo`
-  (Media-Infos aus Matroska- und MP4-Headern), `crates/sofarr-subtitles` (OpenSubtitles.com-Client,
-  Movie-Hash, Ranking der Kandidaten, UTF-8, Jellyfin-Untertitelnamen), `crates/sofarr-server`
-  (Binary `amigo-sofarr`: Config `config.rs`, Scheduler und Pipeline `app.rs`, API `api.rs`,
-  RSS `rss.rs`, Suche `search.rs`, Download-Prüfung `downloads.rs`, Fehlschläge `failures.rs`,
-  Import `importer.rs`, Dateiaktionen `file_ops.rs` und `library_files.rs`, Festplatten-Scan
-  `rescan.rs`, Serien `series.rs`, Bibliotheksseiten `library_*.rs`, Entdecken `discover/`,
-  Media-Infos `media.rs`, Untertitel `subtitles.rs`, Trailer `trailers/`, Re-Encode `reencode/`,
-  IMDb `imdb.rs`, Anmeldung `auth.rs` / `auth_net.rs` / `throttle.rs`, Anbieter-Zugänge `access.rs`
-  (D36), Backups `backups.rs`, eingebettete Web-UI `ui.rs`, Import Lists, Orakel-Abgleiche
-  `compare.rs` und `compare_media.rs`),
-  `crates/sofarr-parity` (Orakel-Fixtures sammeln,
-  Matrix, Diff), `ui/` (Web-UI: SvelteKit mit Svelte 5, statisch gebaut mit Bun und ins Binary
-  eingebettet; Seiten `src/routes/`, API-Client `src/lib/api/`, e2e-Tests `e2e/`, Näheres in
-  `ui/README.md`), `fixtures/` (Orakel), `Dockerfile`, `compose.example.yml`, CI und Release unter
-  `.github/workflows/` (`docs/RELEASING.md`). Generiert, nie von Hand ändern:
-  `ui/src/lib/api/generated/` (aus den Rust-Typen, `SOFARR_UPDATE_TYPES=1 cargo test`) und
-  `ui/src/theme/` (aus amigo-labs/website).
+- **Code map** — die Crates unter `crates/` nach den Architekturregeln oben: Release-Namen in
+  `sofarr-parser`, Entscheidungen, Profile und Benennung in `sofarr-core`, Anbieter in
+  `sofarr-indexer` (Newznab), `sofarr-metadata` (TMDB, TVDB), `sofarr-download` (nzbget-Protokoll,
+  auch Krake) und `sofarr-subtitles` (OpenSubtitles.com), Media-Infos in `sofarr-mediainfo`, SQLite
+  mit Migrationen in `sofarr-db`. `sofarr-server` ist das Binary `amigo-sofarr`; was seine
+  Dateinamen nicht sagen: Scheduler und Grabs in `app.rs`, Download-Prüfung und Import-Ablauf in
+  `downloads.rs`, das Verschieben selbst in `importer.rs`, Dateiaktionen der Bibliotheksseiten in
+  `library_files.rs`, Anbieter-Zugänge in `access.rs` (D36), Orakel-Abgleiche in `compare*.rs`.
+  `sofarr-parity` sammelt Orakel-Fixtures und vergleicht, `fixtures/` hält sie. Web-UI in `ui/`
+  (SvelteKit, statisch ins Binary eingebettet, Näheres in `ui/README.md`), Releases in
+  `docs/RELEASING.md`. Generiert, nie von Hand ändern: `ui/src/lib/api/generated/` (aus den
+  Rust-Typen, `SOFARR_UPDATE_TYPES=1 cargo test`) und `ui/src/theme/` (aus amigo-labs/website).
 - **Spec questions** — Filme, Serien oder beide? Welches Orakel belegt das Verhalten (Endpoint
   aus `sofarr.md` §5), oder ist es eine Annahme ohne Orakel? Verhalten im Shadow-Mode gegenüber
   dem Live-Modus? Neue Config-Keys in `sofarr.toml` (unbekannte Keys sind ein Fehler) mit
@@ -149,8 +135,8 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
   Orakel, die weder behebbar noch als bewusst begründbar ist; eine Config- oder API-Änderung,
   die eine bestehende `sofarr.toml` oder einen Client bricht; eine DB-Migration, die Daten
   verwirft; eine Entscheidung, die in `sofarr.md` §9 fehlt; ein AC, das sich als falsch erweist.
-- **Sizing** — eine Session baut etwa einen M-Block (~400 geänderte Zeilen); was größer ist,
-  wird vorher in mehrere Specs geteilt.
+- **Sizing** — eine Spec und ihr Pull Request bleiben prüfbar: etwa 400 geänderte Zeilen; was
+  größer ist, wird vorher in mehrere Specs geteilt.
 - **Commits** — Conventional Commits, Scope = Crate ohne Präfix (`parser`, `core`, `indexer`,
   `metadata`, `download`, `db`, `mediainfo`, `subtitles`, `server`, `parity`), dazu `spec`, `ui`, `docker`. Ein Block, der
   mehrere Crates berührt, ist eine Commit-Serie, eine pro Scope. Fixtures und Baselines in
