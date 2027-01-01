@@ -143,6 +143,7 @@ Terms used below:
 | An episode grab and a season pack covering it fail in the same check | The season is searched once (AC-07) |
 | A release blocklisted for one movie appears for another movie | Allowed for the other movie (AC-05) |
 | nzbget restarts and its queue is briefly empty | Not vanished: only 24 hours of absence count (AC-10) |
+| sofarr stops, or the browser leaves a manual search, while a grab is handed to the client | The next check looks for an unclaimed download named after the release and follows it; without one the grab vanishes after 24 hours (AC-10) |
 | nzbget is down for more than 24 hours | Failed checks count for nothing, nothing vanishes (AC-11) |
 | A download marked as vanished shows up again later and finishes | The grab stays failed and the download is not imported |
 | The user marks a grab as failed while the download check is about to import it | The actions run one after the other; whichever runs second sees the new state (a grab already imported → AC-16) |
