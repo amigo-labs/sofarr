@@ -221,7 +221,7 @@ impl Db {
         needs: &[(String, SubtitleKind)],
     ) -> Result<()> {
         let (movie_id, episode_file_id) = ids(file);
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let existing: Vec<(String, String)> = sqlx::query_as(
             "SELECT language, kind FROM subtitle_needs WHERE movie_id IS ? AND episode_file_id IS ?",
         )

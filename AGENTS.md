@@ -227,3 +227,6 @@ Project knowledge goes into the repository, not into an agent's private memory, 
   Sicherungen erzwingen die Tests deshalb über `backup_files::remove_file`
   (`backup_tests::Undeletable`). In solchen Containern fehlt außerdem oft der Chromium-Build,
   den das Playwright der UI erwartet: `bunx playwright install chromium` in `ui/`.
+- Eine DB-Transaktion, die erst liest und dann schreibt, beginnt mit `Db::begin_write`, nie mit
+  `pool().begin()`: Schreibt gerade ein anderer Job, scheitert sie sonst sofort mit „database is
+  locked“, ohne auf ihn zu warten. Das traf selten den ersten Untertitel-Lauf nach dem Start.

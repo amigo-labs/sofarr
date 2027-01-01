@@ -77,7 +77,7 @@ impl Db {
     /// release (same GUID or same normalized title) is already on it.
     pub async fn add_block(&self, block: &NewBlock, now: Timestamp) -> Result<bool> {
         let (movie_id, series_id) = ids(block.media);
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let known: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM blocklist
              WHERE movie_id IS ? AND series_id IS ? AND (guid = ? OR normalized_title = ?)",

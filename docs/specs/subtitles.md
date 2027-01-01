@@ -115,6 +115,7 @@ Terms used below:
 | The provider returns a subtitle for the wrong episode (mislabelled) | Ranked by match quality; a hash match wins; a wrong episode without any match is not offered |
 | The video's media info is unknown (unsupported container) | Only external files count as covered; audio and embedded tracks are unknown, so subtitles may be fetched although the file has them |
 | The owner deletes an own subtitle | It is needed again and searched at the next run |
+| Another job writes to the database while a run stores what a file needs | The run waits for it; it does not stop until the next `interval_hours` |
 
 ## Assumptions
 
