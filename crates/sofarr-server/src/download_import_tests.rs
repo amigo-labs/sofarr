@@ -512,6 +512,85 @@ async fn an_episode_upgrade_recycles_the_old_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A file that also holds an episode the download does not bring stays: removing it would
+/// take that episode out of the library.
+#[tokio::test]
+async fn an_upgrade_of_one_episode_keeps_a_file_that_holds_another() {
+    const UPGRADE: &str = "Kleine.Insel.S01E01.1080p.BluRay.x264-NEU";
+    let s = Services::start().await;
+    s.feed("idx", &[s.item(UPGRADE, "u1", 2_000_000_000)]);
+    let root = root("double");
+    download(&root, UPGRADE, &[("kleine.insel.s01e01.mkv", 2048)]);
+    let (app, folder, show) = series_app(&s, &root).await;
+    let episodes = app.db.episodes(Some(show)).await.expect("episodes");
+    let of = |n: u16| {
+        episodes
+            .iter()
+            .find(|e| e.data.season == 1 && e.data.number == n)
+            .expect("episode")
+    };
+    let double = of(1).file.clone().expect("old file");
+    app.db
+        .set_episode_file(show, &[of(1).id, of(2).id], &double, Timestamp::now())
+        .await
+        .expect("double episode");
+    let report = app.rss_sync().await.expect("rss");
+    assert_eq!(report.series_grabs, 1, "{report:?}");
+    s.finish(77, UPGRADE, "SUCCESS/ALL", &format!("/remote/{UPGRADE}"));
+    assert_eq!(app.check_downloads().await.expect("check"), 1);
+
+    let old = "Staffel 01/Kleine Insel - S01E01.mkv";
+    assert!(folder.join(old).is_file(), "E02 is only in the old file");
+    let after = app.db.episodes(Some(show)).await.expect("episodes");
+    let path = |id: i64| {
+        let episode = after.iter().find(|e| e.id == id).expect("episode");
+        episode.file.as_ref().map(|f| f.relative_path.as_str())
+    };
+    assert_eq!(
+        path(of(1).id),
+        Some("Staffel 01/Kleine Insel - S01E01 - Ankunft Bluray-1080p.mkv")
+    );
+    assert_eq!(path(of(2).id), Some(old));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A season pack that brings both episodes of an old file replaces it, with the last one.
+#[tokio::test]
+async fn a_pack_with_every_episode_of_an_old_file_replaces_it() {
+    const PACK: &str = "Kleine.Insel.S01.1080p.BluRay.x264-E";
+    let s = Services::start().await;
+    s.feed("idx", &[s.item(PACK, "p1", 4_000_000_000)]);
+    let root = root("double-pack");
+    download(
+        &root,
+        PACK,
+        &[
+            ("kleine.insel.s01e01.mkv", 2048),
+            ("kleine.insel.s01e02.mkv", 2048),
+        ],
+    );
+    let (app, folder, show) = series_app(&s, &root).await;
+    let episodes = app.db.episodes(Some(show)).await.expect("episodes");
+    let ids: Vec<i64> = episodes
+        .iter()
+        .filter(|e| e.data.season == 1 && e.data.number <= 2)
+        .map(|e| e.id)
+        .collect();
+    let double = episodes
+        .iter()
+        .find_map(|e| e.file.clone())
+        .expect("old file");
+    app.db
+        .set_episode_file(show, &ids, &double, Timestamp::now())
+        .await
+        .expect("double episode");
+    app.rss_sync().await.expect("rss");
+    s.finish(77, PACK, "SUCCESS/ALL", &format!("/remote/{PACK}"));
+    assert_eq!(app.check_downloads().await.expect("check"), 2);
+    assert!(!folder.join("Staffel 01/Kleine Insel - S01E01.mkv").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// An extra without an episode in its name never replaces the episode of the download.
 #[tokio::test]
 async fn an_extra_does_not_replace_the_episode() {
