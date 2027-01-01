@@ -50,8 +50,7 @@ An abort or a new session costs nothing this way. If uncommitted changes of an a
 
 - Read the spec in full, the design-spec sections it references (`design:` in its front matter), `AGENTS.md` (including `## Gotchas` and the profile) and the code in the feature area (**Code map**; subagents for broad searches where the agent has them).
 - Group the open ACs into **blocks**: related behavior that can be tested together and reviewed in one commit series. Rather three sensible blocks than ten micro steps.
-- Track one task per block (the agent's task list where it has one). No plan file, no review stop.
-- **Session budget** (**Sizing**): when one session's budget is reached and a block boundary exists, stop after the block's commit and report; the user resumes with `spec-build $0`.
+- No plan file and no review stop between blocks: go on until every open AC is built. Each block's commit carries its evidence, so a session that is cut off resumes there. Stop earlier only if the user asked for part of the spec.
 
 ## Implement (per block, without asking)
 
@@ -75,7 +74,7 @@ If `## Open questions` has entries — from a skipped block or an AC that doesn'
 
 If a manual AC (`manual: …` after the form) has no `manual:` entry in `## Evidence` yet, no verification round starts either: only a human can set that entry, every round would end `NOT READY`. Instead stop and report, with the list of manual checks (AC, what to check, entry format `manual: {who} checked {what}, {date}`). The user then accepts with `spec-check $0`.
 
-Your own judgment doesn't count. Start a **fresh subagent without chat history** with exactly this brief:
+Whoever wrote the code reads its own intent into the tests, so acceptance needs a fresh look. Start a **fresh subagent without chat history** with exactly this brief:
 
 > Follow the `spec-check` skill (`.agents/skills/spec-check/SKILL.md`) for `$0` and return the complete verdict with all blockers.
 
@@ -87,14 +86,14 @@ It derives everything from the repository. An agent without subagents asks the u
 
 ## Completion
 
-1. **Keep knowledge:** what was surprising in the loop and can't be read from the code (pitfalls, environment quirks), as a short entry under `## Gotchas` in `AGENTS.md`. No noise — nothing that code or git history shows. Never into an agent's private memory.
+1. **Keep knowledge:** what was surprising in the loop and can't be read from the code (pitfalls, environment quirks), as a short entry under `## Gotchas` in `AGENTS.md`, or in the `AGENTS.md` of the folder it is about if there is one.
 2. **Commit** the spec, the spec index (`spec-check` moves the spec to "Done" there) and `AGENTS.md` if changed, by path: `docs(spec): mark $0 implemented`. The working tree is clean afterwards, so the next `spec-build` can start. In commit mode `ask`, ask first.
 3. **Report** to the user, in their language:
 
 ```markdown
 ## Spec Build: {name}
 
-**Verdict:** READY | NOT READY (after {n} rounds) | paused (session budget)
+**Verdict:** READY | NOT READY (after {n} rounds) | stopped ({reason})
 **Branch:** feat/{name} · {k} commits
 
 | AC  | Test | Status |

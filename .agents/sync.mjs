@@ -58,7 +58,11 @@ const DEFAULTS = { source: 'https://github.com/amigo-labs/skills.git', ref: 'mai
 
 const root = process.cwd();
 
+/** Removes the fetched source; also before `fail` exits, which skips every `finally`. */
+let cleanup = () => {};
+
 function fail(message) {
+  cleanup();
   console.error(message);
   process.exit(2);
 }
@@ -132,13 +136,14 @@ function fetchSource(config, from) {
       const status = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
       if (status.stdout.trim()) commit += '-dirty';
     }
-    return { dir, commit, cleanup: () => {} };
+    return { dir, commit };
   }
   const dir = mkdtempSync(join(tmpdir(), 'agent-skills-'));
+  cleanup = () => rmSync(dir, { recursive: true, force: true });
   git(['init', '--quiet'], dir);
   git(['fetch', '--quiet', '--depth', '1', config.source, config.ref], dir);
   git(['checkout', '--quiet', 'FETCH_HEAD'], dir);
-  return { dir, commit: git(['rev-parse', 'HEAD'], dir), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return { dir, commit: git(['rev-parse', 'HEAD'], dir) };
 }
 
 const BLOCK_BEGIN = name => `<!-- amigo-skills:begin ${name} -->`;
@@ -207,10 +212,14 @@ function update(config, options) {
         else if (!config.skills.includes(needed)) fail(`Skill "${name}" requires "${needed}": add it to "skills" in ${CONFIG}.`);
       }
     }
+    // Everything the source must have is checked before the first file changes
+    for (const name of shared) if (!existsSync(join(source.dir, 'skills', name))) fail(`Shared folder "${name}" does not exist in the source (skills/${name}/).`);
+    for (const name of config.agentsMd) {
+      if (!existsSync(join(source.dir, 'agents-md', `${name}.md`))) fail(`AGENTS.md block "${name}" does not exist in the source (agents-md/${name}.md).`);
+    }
     if (config.claudeHooks && !config.skills.includes('qa')) fail(`"claudeHooks" needs the "qa" skill (the hooks run its gate scripts): add it to "skills" in ${CONFIG}.`);
     for (const name of [...config.skills, ...shared]) {
       const from = join(source.dir, 'skills', name);
-      if (!existsSync(from)) fail(`Shared folder "${name}" does not exist in the source (skills/${name}/).`);
       rmSync(join(root, SKILLS_DIR, name), { recursive: true, force: true });
       for (const file of filesBelow(from)) install(`skills/${name}/${file}`, `${SKILLS_DIR}/${name}/${file}`);
     }
@@ -232,9 +241,7 @@ function update(config, options) {
       const path = join(root, AGENTS_MD);
       let text = existsSync(path) ? readFileSync(path, 'utf8').replace(/\r\n/g, '\n') : '# AGENTS.md\n';
       for (const name of config.agentsMd) {
-        const blockFile = join(source.dir, 'agents-md', `${name}.md`);
-        if (!existsSync(blockFile)) fail(`AGENTS.md block "${name}" does not exist in the source (agents-md/${name}.md).`);
-        const body = readFileSync(blockFile, 'utf8').replace(/\r\n/g, '\n').trim();
+        const body = readFileSync(join(source.dir, 'agents-md', `${name}.md`), 'utf8').replace(/\r\n/g, '\n').trim();
         text = replaceBlock(text, name, body);
         blocks[name] = hash(Buffer.from(body));
       }
@@ -246,7 +253,7 @@ function update(config, options) {
     writeFileSync(join(root, LOCK), `${JSON.stringify(lock, null, 2)}\n`);
     console.log(`Synced ${config.skills.length} skills from ${config.source} @ ${source.commit}.`);
   } finally {
-    source.cleanup();
+    cleanup();
   }
 }
 

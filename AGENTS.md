@@ -61,17 +61,13 @@ deren Quellcode. Wenn du unsicher bist, ob etwas erlaubt ist: **anhalten und fra
 ## Gates (wie in der CI)
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-(cd ui && bun install --frozen-lockfile && bun run lint && bun run format:check && bun run check && bun run test && bun run build)
-cargo build -p sofarr-server --locked && (cd ui && bun run e2e)   # Playwright gegen das gebaute Binary
+node .agents/skills/qa/scripts/gates.mjs fast   # vor jedem Commit: Formatierung, Clippy, UI-Checks
+node .agents/skills/qa/scripts/gates.mjs full   # dazu Tests, UI-Build und Playwright gegen das gebaute Binary
 ```
 
-`fast` (das Commit-Gate) enthält nur Formatierung, Clippy und die UI-Checks; Tests, UI-Build und
-e2e laufen erst in `full`. Die Befehle stehen maschinenlesbar in `.agents/gates.json` (`stop`, `fast`, `full`); die
-Claude-Code-Hooks führen sie aus. Eine Feature-Spec ist erst fertig, wenn `spec-check` sie
-abnimmt.
+Die einzelnen Befehle stehen in `.agents/gates.json`; die UI-Befehle brauchen einmal
+`bun install --frozen-lockfile` in `ui/`. Tests laufen erst in `full`: Ein grünes `fast` sagt
+nichts über das Verhalten.
 
 ## Secrets & private Daten
 
@@ -92,28 +88,18 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
 - **Decisions** — eine Zeile im Entscheidungslog `docs/specs/sofarr.md` §9 (fortlaufend `D<n>`);
   eine bewusste Abweichung von Radarr/Sonarr zusätzlich in `docs/parity.md`
   („Bewusste Abweichungen“), eine Annahme ohne Orakel in „Annahmen ab Phase 3“.
-- **Code map** — `crates/sofarr-parser` (Release-Namen: Tokenizer, Klassifikation, Titel,
-  Episoden), `crates/sofarr-core` (Qualities, Profile, Custom Formats, Decision Engine,
-  Upgrades, Verfügbarkeit, Naming, Serien-Regeln), `crates/sofarr-indexer` (Newznab),
-  `crates/sofarr-metadata` (TMDB, TVDB), `crates/sofarr-download` (`DownloadClient`, nzbget),
-  `crates/sofarr-db` (SQLite, Migrationen unter `migrations/`), `crates/sofarr-mediainfo`
-  (Media-Infos aus Matroska- und MP4-Headern), `crates/sofarr-subtitles` (OpenSubtitles.com-Client,
-  Movie-Hash, Ranking der Kandidaten, UTF-8, Jellyfin-Untertitelnamen), `crates/sofarr-server`
-  (Binary `amigo-sofarr`: Config `config.rs`, Scheduler und Pipeline `app.rs`, API `api.rs`,
-  RSS `rss.rs`, Suche `search.rs`, Download-Prüfung `downloads.rs`, Fehlschläge `failures.rs`,
-  Import `importer.rs`, Dateiaktionen `file_ops.rs` und `library_files.rs`, Festplatten-Scan
-  `rescan.rs`, Serien `series.rs`, Bibliotheksseiten `library_*.rs`, Entdecken `discover/`,
-  Media-Infos `media.rs`, Untertitel `subtitles.rs`, Trailer `trailers/`, Re-Encode `reencode/`,
-  IMDb `imdb.rs`, Anmeldung `auth.rs` / `auth_net.rs` / `throttle.rs`, Anbieter-Zugänge `access.rs`
-  (D36), Backups `backups.rs`, eingebettete Web-UI `ui.rs`, Import Lists, Orakel-Abgleiche
-  `compare.rs` und `compare_media.rs`),
-  `crates/sofarr-parity` (Orakel-Fixtures sammeln,
-  Matrix, Diff), `ui/` (Web-UI: SvelteKit mit Svelte 5, statisch gebaut mit Bun und ins Binary
-  eingebettet; Seiten `src/routes/`, API-Client `src/lib/api/`, e2e-Tests `e2e/`, Näheres in
-  `ui/README.md`), `fixtures/` (Orakel), `Dockerfile`, `compose.example.yml`, CI und Release unter
-  `.github/workflows/` (`docs/RELEASING.md`). Generiert, nie von Hand ändern:
-  `ui/src/lib/api/generated/` (aus den Rust-Typen, `SOFARR_UPDATE_TYPES=1 cargo test`) und
-  `ui/src/theme/` (aus amigo-labs/website).
+- **Code map** — die Crates unter `crates/` nach den Architekturregeln oben: Release-Namen in
+  `sofarr-parser`, Entscheidungen, Profile und Benennung in `sofarr-core`, Anbieter in
+  `sofarr-indexer` (Newznab), `sofarr-metadata` (TMDB, TVDB), `sofarr-download` (nzbget-Protokoll,
+  auch Krake) und `sofarr-subtitles` (OpenSubtitles.com), Media-Infos in `sofarr-mediainfo`, SQLite
+  mit Migrationen in `sofarr-db`. `sofarr-server` ist das Binary `amigo-sofarr`; was seine
+  Dateinamen nicht sagen: Scheduler und Grabs in `app.rs`, Download-Prüfung und Import-Ablauf in
+  `downloads.rs`, das Verschieben selbst in `importer.rs`, Dateiaktionen der Bibliotheksseiten in
+  `library_files.rs`, Anbieter-Zugänge in `access.rs` (D36), Orakel-Abgleiche in `compare*.rs`.
+  `sofarr-parity` sammelt Orakel-Fixtures und vergleicht, `fixtures/` hält sie. Web-UI in `ui/`
+  (SvelteKit, statisch ins Binary eingebettet, Näheres in `ui/README.md`), Releases in
+  `docs/RELEASING.md`. Generiert, nie von Hand ändern: `ui/src/lib/api/generated/` (aus den
+  Rust-Typen, `SOFARR_UPDATE_TYPES=1 cargo test`) und `ui/src/theme/` (aus amigo-labs/website).
 - **Spec questions** — Filme, Serien oder beide? Welches Orakel belegt das Verhalten (Endpoint
   aus `sofarr.md` §5), oder ist es eine Annahme ohne Orakel? Verhalten im Shadow-Mode gegenüber
   dem Live-Modus? Neue Config-Keys in `sofarr.toml` (unbekannte Keys sind ein Fehler) mit
@@ -149,8 +135,8 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
   Orakel, die weder behebbar noch als bewusst begründbar ist; eine Config- oder API-Änderung,
   die eine bestehende `sofarr.toml` oder einen Client bricht; eine DB-Migration, die Daten
   verwirft; eine Entscheidung, die in `sofarr.md` §9 fehlt; ein AC, das sich als falsch erweist.
-- **Sizing** — eine Session baut etwa einen M-Block (~400 geänderte Zeilen); was größer ist,
-  wird vorher in mehrere Specs geteilt.
+- **Sizing** — eine Spec und ihr Pull Request bleiben prüfbar: etwa 400 geänderte Zeilen; was
+  größer ist, wird vorher in mehrere Specs geteilt.
 - **Commits** — Conventional Commits, Scope = Crate ohne Präfix (`parser`, `core`, `indexer`,
   `metadata`, `download`, `db`, `mediainfo`, `subtitles`, `server`, `parity`), dazu `spec`, `ui`, `docker`. Ein Block, der
   mehrere Crates berührt, ist eine Commit-Serie, eine pro Scope. Fixtures und Baselines in
@@ -165,64 +151,45 @@ Die Projektfakten, die die gemeinsamen Spec-Skills (`spec`, `spec-build`, `spec-
 
 ## Spec-driven workflow
 
-Features are built spec-driven: first a feature spec `docs/specs/<name>.md` with testable acceptance criteria, then the implementation with tests, then an independent acceptance check. The project specifics (design spec, where decisions go, code map, tests, commits) are in the **spec workflow profile** of this file; the skills read it.
+A feature starts as a feature spec `docs/specs/<name>.md` with testable acceptance criteria, is implemented with tests, and is then accepted independently. The skills for this read the **spec workflow profile** of this file for everything specific to this repository.
 
-The skills live in `.agents/skills/` (read by Codex, Gemini CLI, Copilot, Cursor, OpenCode and others) and are mirrored to `.claude/skills/` for Claude Code. They are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, never edit the copies here. Skills only this repository has live in `.agents/skills/` too and are mirrored the same way.
+The skills are in `.agents/skills/`, mirrored to `.claude/skills/` for Claude Code. The shared ones and this section are vendored from [amigo-labs/skills](https://github.com/amigo-labs/skills): change them there and run `node .agents/sync.mjs`, not here. An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md`; one without a session-start hook lists the open specs with `node .agents/skills/qa/scripts/open-specs.mjs`.
 
-| Skill | Purpose |
-| ----- | ------- |
-| `spec <name>` | Write or revise a feature spec with acceptance criteria and a clarification pass |
-| `spec-build <name>` | Implement a feature spec test-first, one commit series per AC block, independent verifier loop |
-| `spec-check <name>` | Independent acceptance against a full gate run; only it sets `status: implemented` |
-| `spec-extract` | Spec from existing code, or current-state analysis of an open spec |
-| `spec-fix <bug>` | Bug fix: root cause, regression test that is red first, minimal fix |
-| `qa` | Full gate run (`.agents/gates.json`, mirrors CI) |
-
-An agent that cannot invoke skills by name reads `.agents/skills/<name>/SKILL.md` and follows it. At the start of a task, an agent without a session-start hook runs `node .agents/skills/qa/scripts/open-specs.mjs` to see the open feature specs.
-
-Two kinds of spec live in `docs/specs/`:
-
-| Kind | Status | Owns |
+| Kind of spec | Status | Owns |
 | ---- | ------ | ---- |
 | Design spec (named in the profile) | `status: draft`, no acceptance criteria | Architecture, data model, the decisions |
 | Feature spec `docs/specs/<name>.md` | `status: todo` / `implemented`, `## Acceptance criteria` | One feature: what it does, how we prove it |
 
-A feature spec references the design-spec sections it builds on and never contradicts them. A feature that needs an architectural decision (cross-crate or cross-package boundary, file format, new dependency, public API shape) gets a decision where the profile says, in the same commit as the spec. The spec index (profile **Spec index**, default `docs/specs/README.md`) lists the feature specs: order, dependencies, done, and the backlog of gaps not yet written as specs.
+A feature spec builds on the design spec and never contradicts it. An architectural decision it needs (crate or package boundary, file format, new dependency, public API shape) is recorded where the profile's **Decisions** says, in the same commit as the spec. The spec index (**Spec index**, default `docs/specs/README.md`) holds order, dependencies, done and the backlog.
 
 ### Triage
 
-Classify every new input before touching code:
-
 | Input | Approach |
 | ----- | -------- |
-| New feature or changed behavior ("I want …", "it should …") | Start `spec`, no code before the spec. If the user says "just do it", implement directly. |
-| Request touches an existing feature spec | Revise that spec in `spec`'s revision mode, never create a second one |
-| Unclear whether small change or feature | Exactly one question: "Capture as spec" / "Implement directly" |
-| Bug fix | `spec-fix`: directly, always with a regression test that is red before the fix. If the fix changes specified behavior, revise the spec too. |
+| New feature or changed behavior | `spec` before any code. If the user says "just do it", implement directly. |
+| Request touches an existing feature spec | `spec` in revision mode, never a second spec |
+| Unclear whether small change or feature | One question: "Capture as spec" / "Implement directly" |
+| Bug fix | `spec-fix`: regression test that is red before the fix; revise the spec if specified behavior changes |
 | Refactoring, tooling, docs, questions | Directly, no spec |
 | "Carry on", "build X", "implement the spec" | `spec-build <name>` |
-| "Is X done?", acceptance after manual implementation | `spec-check <name>` |
+| "Is X done?", acceptance after manual implementation | `spec-check <name>`; only it sets `status: implemented` |
 | Document existing behavior | `spec-extract <area>` |
-
-Only `spec-check` sets a spec to `status: implemented` — never by hand.
 
 ### Keeping knowledge
 
-Project knowledge belongs in the repository, not on one machine:
+Project knowledge goes into the repository, not into an agent's private memory, which stays on one machine:
 
-- **Pitfalls and non-obvious knowledge** → `## Gotchas` in this file. Only what cannot be read from code or git history; no noise.
-- **Architecture decisions** → where the profile's **Decisions** entry says.
-- **Feature-local decisions** → `## Decisions` of the feature spec, with the reason.
-- **Progress of a feature** → `## Evidence` of the feature spec (there is no separate status file).
-- **Never** into an agent's private memory (e.g. Claude Code auto memory): it stays on one machine.
+- **Pitfalls** that neither code nor git history shows → `## Gotchas` in this file, or in an `AGENTS.md` in the folder they are about (with a `CLAUDE.md` containing `@AGENTS.md` next to it), which agents load only when they work there.
+- **Architecture decisions** → where the profile's **Decisions** says; feature-local ones with their reason → `## Decisions` of the feature spec.
+- **Progress of a feature** → `## Evidence` of the feature spec; there is no separate status file.
 
 ### Quality gates
 
-- **Run the `qa` skill before finishing any coding task** and report the result. The gate commands are in `.agents/gates.json`: `stop` (seconds: formatting, clippy on the changed crates — the Claude Code Stop hook runs it after every turn that changed code), `fast` (before every commit — the Claude Code commit gate refuses a commit while one is red; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing) and `full` (mirrors CI, `node .agents/skills/qa/scripts/gates.mjs full`).
-- **Fix the cause, never lower the gates.** No suppressions (the list is `suppressions` in `.agents/gates.json`), no weakened, skipped or ignored tests. The Claude Code guard hook refuses new suppressions; a justified one is added by the user.
-- **Don't loosen the gate configuration**: `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request.
-- Where a gate names a `fix` command (formatting, lint autofix), that fix is allowed; everything else is fixed in the code. Where a gate has a `note`, follow it.
-- `STOP_GATE=off` / `COMMIT_GATE=off` in the environment switch the Claude Code Stop hook / commit gate off, e.g. for a bulk migration — only on the user's request.
+`.agents/gates.json` lists the commands: `stop` (seconds, after a turn that changed code), `fast` (before every commit) and `full` (mirrors CI). Claude Code hooks run the first two; other agents run `node .agents/skills/qa/scripts/gates.mjs fast` before committing.
+
+- Finish a coding task with the `qa` skill (`full`) and report its result.
+- Fix the cause of a red gate. No new suppressions (`suppressions` in `.agents/gates.json`) and no weakened, skipped or ignored tests, because either hides the defect from every later run; a justified suppression is added by the user.
+- `.agents/gates.json`, `.agents/skills/qa/scripts/`, `.claude/settings.json` and `.claude/hooks/` change only on the user's explicit request; so do `STOP_GATE=off` and `COMMIT_GATE=off`, which switch the hooks off.
 
 <!-- amigo-skills:end spec-workflow -->
 
@@ -260,3 +227,6 @@ Project knowledge belongs in the repository, not on one machine:
   Sicherungen erzwingen die Tests deshalb über `backup_files::remove_file`
   (`backup_tests::Undeletable`). In solchen Containern fehlt außerdem oft der Chromium-Build,
   den das Playwright der UI erwartet: `bunx playwright install chromium` in `ui/`.
+- Eine DB-Transaktion, die erst liest und dann schreibt, beginnt mit `Db::begin_write`, nie mit
+  `pool().begin()`: Schreibt gerade ein anderer Job, scheitert sie sonst sofort mit „database is
+  locked“, ohne auf ihn zu warten. Das traf selten den ersten Untertitel-Lauf nach dem Start.

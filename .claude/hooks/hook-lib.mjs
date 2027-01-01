@@ -16,6 +16,7 @@ export {
   commitPaths,
   errorLines,
   expandGates,
+  failedOnLock,
   gateApplies,
   headCommit,
   lastGreen,

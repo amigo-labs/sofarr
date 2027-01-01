@@ -695,8 +695,19 @@ pub fn plan_episode_import(
             .unwrap_or("mkv")
             .to_ascii_lowercase();
         let folder = season_folder(series, eps[0].data.season, naming);
+        // An old file goes with the last of its episodes: one that also holds an episode
+        // this download does not bring stays.
+        let brought = |id: i64| {
+            eps.iter().any(|e| e.id == id) || plans.iter().any(|(_, ids)| ids.contains(&id))
+        };
+        let replaced = |e: &&&Episode| {
+            episodes
+                .iter()
+                .filter(|other| other.file_id == e.file_id)
+                .all(|other| brought(other.id))
+        };
         let mut old_files: Vec<PathBuf> = Vec::new();
-        for file in eps.iter().filter_map(|e| e.file.as_ref()) {
+        for file in eps.iter().filter(replaced).filter_map(|e| e.file.as_ref()) {
             let old = PathBuf::from(&series.data.path).join(&file.relative_path);
             if !old_files.contains(&old) {
                 old_files.push(old);

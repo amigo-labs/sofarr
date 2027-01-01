@@ -265,6 +265,13 @@ impl Db {
         &self.pool
     }
 
+    /// A transaction that reads before it writes. It takes the write lock at once: one that
+    /// asks for it only after a read fails immediately with "database is locked" when another
+    /// job is writing, without the busy timeout every other write waits for.
+    pub(crate) async fn begin_write(&self) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>> {
+        Ok(self.pool.begin_with("BEGIN IMMEDIATE").await?)
+    }
+
     // --- settings -------------------------------------------------------------
 
     pub async fn put_setting(&self, key: &str, value: &Value) -> Result<()> {

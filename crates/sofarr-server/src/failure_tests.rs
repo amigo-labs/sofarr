@@ -347,6 +347,54 @@ async fn a_download_absent_for_24_hours_has_vanished() {
     assert!(app.db.blocks().await.expect("blocks").is_empty());
 }
 
+/// A grab as it is stored before the NZB goes to the client: what remains when sofarr
+/// stops (or the browser leaves a manual search) in between.
+async fn interrupted_grab(app: &crate::app::App) -> i64 {
+    let grab = sofarr_db::NewGrab {
+        movie_id: movie_id(app, 101).await,
+        title: G1.to_owned(),
+        guid: "g1".to_owned(),
+        indexer: "idx".to_owned(),
+        download_url: None,
+        quality: "Bluray-1080p".to_owned(),
+        custom_format_score: 0,
+        size: 5_000_000_000,
+        status: GrabStatus::Queued,
+        download_id: None,
+    };
+    app.db
+        .add_grab(&grab, Timestamp::now())
+        .await
+        .expect("grab")
+}
+
+#[tokio::test]
+async fn a_grab_interrupted_before_the_client_answered_vanishes() {
+    let s = movie_services().await;
+    let app = app(Library::Movies, &live(&s, "")).await;
+    let id = interrupted_grab(&app).await;
+    let t0: Timestamp = "2026-11-12T08:00:00Z".parse().expect("ts");
+    app.check_downloads_at(t0).await.expect("check");
+    app.check_downloads_at(t0 + hours(24)).await.expect("check");
+    let grab = app.db.grab(id).await.expect("db").expect("grab");
+    assert_eq!(grab.status, GrabStatus::Failed);
+    // The movie is free again: the next RSS sync takes the release.
+    app.rss_sync().await.expect("rss");
+    assert_eq!(s.lock().appended, [format!("{G1}.nzb")]);
+}
+
+#[tokio::test]
+async fn a_grab_interrupted_after_the_client_took_it_is_followed_by_name() {
+    let s = movie_services().await;
+    let app = app(Library::Movies, &live(&s, "")).await;
+    let id = interrupted_grab(&app).await;
+    s.lock().queue = vec![serde_json::json!({"NZBID": 77, "NZBName": G1, "Status": "QUEUED"})];
+    app.check_downloads().await.expect("check");
+    let grab = app.db.grab(id).await.expect("db").expect("grab");
+    assert_eq!(grab.status, GrabStatus::Queued);
+    assert_eq!(grab.download_id.as_deref(), Some("77"));
+}
+
 #[tokio::test]
 async fn a_download_seen_again_restarts_the_24_hours() {
     let s = movie_services().await;

@@ -1,6 +1,8 @@
 //! The download check: grab states from the download client, failures and vanished
 //! downloads (spec fail-handling), imports of finished downloads.
 
+use std::collections::HashSet;
+
 use anyhow::Context;
 use jiff::{SignedDuration, Timestamp};
 use sofarr_db::{FileRef, GrabStatus, MediaRef};
@@ -23,17 +25,29 @@ enum Sighting<'a> {
 
 fn sighting<'a>(
     items: &'a [DownloadItem],
-    download_id: &str,
+    download_id: Option<&str>,
     absent_since: Option<Timestamp>,
     now: Timestamp,
 ) -> Sighting<'a> {
-    match items.iter().find(|i| i.id == download_id) {
+    match items.iter().find(|i| Some(i.id.as_str()) == download_id) {
         Some(item) => Sighting::Seen(item),
         None => Sighting::Absent {
             vanished: absent_since
                 .is_some_and(|since| now - SignedDuration::from_hours(VANISH_HOURS) >= since),
         },
     }
+}
+
+/// The download of a grab that never learned its id, because sofarr stopped while it
+/// handed over the NZB: the one named after the release that no other grab follows.
+fn unclaimed<'a>(
+    items: &'a [DownloadItem],
+    title: &str,
+    claimed: &HashSet<String>,
+) -> Option<&'a DownloadItem> {
+    items
+        .iter()
+        .find(|i| i.name == title && !claimed.contains(&i.id))
 }
 
 /// The media info of every video of a download, read off the async threads.
@@ -101,13 +115,20 @@ impl App {
         let settings = importer::ImportSettings::from_json(
             self.db.setting("config_mediamanagement").await?.as_ref(),
         );
-        for grab in self.db.grabs(None, u32::MAX).await? {
+        let grabs = self.db.grabs(None, u32::MAX).await?;
+        let claimed = grabs.iter().filter_map(|g| g.download_id.clone()).collect();
+        for mut grab in grabs {
             if !grab.status.is_active() {
                 continue;
             }
-            let Some(download_id) = grab.download_id.as_deref() else {
-                continue;
-            };
+            if grab.download_id.is_none()
+                && let Some(item) = unclaimed(items, &grab.title, &claimed)
+            {
+                self.db
+                    .update_grab(grab.id, grab.status, Some(&item.id), None, now)
+                    .await?;
+                grab.download_id = Some(item.id.clone());
+            }
             let failed = FailedGrab {
                 id: grab.id,
                 media: MediaRef::Movie(grab.movie_id),
@@ -115,7 +136,7 @@ impl App {
                 guid: &grab.guid,
                 indexer: &grab.indexer,
             };
-            let item = match sighting(items, download_id, grab.absent_since, now) {
+            let item = match sighting(items, grab.download_id.as_deref(), grab.absent_since, now) {
                 Sighting::Absent { vanished: true } => {
                     self.fail_grab(failed, VANISHED, false, now).await?;
                     research.movie(grab.movie_id);
@@ -190,13 +211,20 @@ impl App {
         let mut imported = 0;
         let mut naming = None;
         let mut episodes = None;
-        for grab in self.db.series_grabs(None).await? {
+        let grabs = self.db.series_grabs(None).await?;
+        let claimed = grabs.iter().filter_map(|g| g.download_id.clone()).collect();
+        for mut grab in grabs {
             if !grab.status.is_active() {
                 continue;
             }
-            let Some(download_id) = grab.download_id.as_deref() else {
-                continue;
-            };
+            if grab.download_id.is_none()
+                && let Some(item) = unclaimed(items, &grab.title, &claimed)
+            {
+                self.db
+                    .update_series_grab(grab.id, grab.status, Some(&item.id), None, now)
+                    .await?;
+                grab.download_id = Some(item.id.clone());
+            }
             let failed = FailedGrab {
                 id: grab.id,
                 media: MediaRef::Series(grab.series_id),
@@ -204,7 +232,8 @@ impl App {
                 guid: &grab.guid,
                 indexer: &grab.indexer,
             };
-            let failure = match sighting(items, download_id, grab.absent_since, now) {
+            let failure = match sighting(items, grab.download_id.as_deref(), grab.absent_since, now)
+            {
                 Sighting::Absent { vanished: true } => Some((VANISHED, false)),
                 Sighting::Absent { vanished: false } => {
                     if grab.absent_since.is_none() {
@@ -506,23 +535,21 @@ impl App {
 }
 
 /// The episode files an import plan replaces, with their folders: those of its episodes
-/// when the plan replaces an old file.
+/// that the plan removes.
 fn replaced_episode_files(
     show: &sofarr_db::Series,
     episodes: &[sofarr_db::Episode],
     episode_ids: &[i64],
     plan: &importer::ImportPlan,
 ) -> Vec<(i64, std::path::PathBuf)> {
-    if plan.old_files.is_empty() {
-        return Vec::new();
-    }
     let mut out: Vec<(i64, std::path::PathBuf)> = Vec::new();
     for episode in episodes.iter().filter(|e| episode_ids.contains(&e.id)) {
         let (Some(id), Some(file)) = (episode.file_id, &episode.file) else {
             continue;
         };
         let path = std::path::Path::new(&show.data.path).join(&file.relative_path);
-        if let Some(folder) = path.parent()
+        if plan.old_files.contains(&path)
+            && let Some(folder) = path.parent()
             && !out.iter().any(|(known, _)| *known == id)
         {
             out.push((id, folder.to_path_buf()));

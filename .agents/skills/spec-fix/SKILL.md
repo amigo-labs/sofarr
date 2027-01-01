@@ -17,9 +17,7 @@ A bug fix needs no feature spec, but it always needs a regression test that is r
 1. **Reproduce:** understand the bug from the description (and the issue, if a number is given). Search the code for the path involved (**Code map**).
 2. **Trace** the code path to the root cause — not just the place where the symptom shows.
 3. **Check the specs:** search `docs/specs/` for feature specs covering the affected behavior. If the fix changes specified behavior, name the spec and the AC.
-4. **Present** in a few lines: where the bug is (`file:line`), what happens, the root cause, the fix approach, and affected specs.
-
-Ask the user for confirmation before fixing, unless they already said to go ahead.
+4. **Tell the user** in a few lines: where the bug is (`file:line`), what happens, the root cause, the fix approach, and affected specs. Then go on: the request to fix it is the go-ahead. Ask first only if the fix changes behavior a spec describes or hits one of the profile's **Stopping points**.
 
 If the fix is bigger than about 50 lines or touches 5 or more files, or the "bug" is really missing behavior, it is not a bug fix: propose `spec` instead.
 
@@ -36,12 +34,10 @@ Show the user: a short diff summary, the red and the green run, spec changes if 
 
 - Only the files of the fix, by path — never `git add -A`.
 - Conventional Commit `fix(<scope>): <what was broken>` (scopes from **Commits**); with an issue number add `Fixes #<n>` to the body.
-- Ask before committing unless the commit mode in Context is `on` and the user already confirmed the fix. Never push.
+- Commit mode (Context) `on`: commit without asking. `ask`: ask the user first. Never push.
 
 ## Rules
 
-- **Always a regression test**, red before the fix — a fix without one is incomplete.
-- **Minimal** — don't refactor, don't improve, don't clean up.
 - No new feature spec; keep existing ones true.
 - Commit messages and code comments in English unless the profile's **Language** says otherwise; talk to the user in their language.
 

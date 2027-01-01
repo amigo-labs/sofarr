@@ -26,6 +26,7 @@ import {
   changedPaths,
   errorLines,
   expandGates,
+  failedOnLock,
   gateApplies,
   loadGates,
   loadState,
@@ -39,12 +40,9 @@ import {
 
 const MAX_BLOCKS = 3;
 const MAX_ERROR_LINES = 30;
-const COMMAND_TIMEOUT_MS = 240000;
-const LOCK_PATTERN = /being used by another process|EBUSY|os error 32/i;
-
-function isLocked(result) {
-  return result.status === 'failed' && LOCK_PATTERN.test(result.output);
-}
+// For all gates together, below the hook's own `timeout` in .claude/settings.json
+// (120 s): a killed hook reports nothing and leaves its gates running
+const BUDGET_MS = Number(process.env.STOP_GATE_TIMEOUT_MS) || 100000;
 
 function redSection(result) {
   const fix = result.gate.fix ? [`Auto-fixable with: ${result.gate.fix}`] : [];
@@ -78,13 +76,13 @@ try {
   }
   const blocksThisTurn = newTurn ? 0 : (state.blocks ?? 0);
 
-  const results = await runGates(dir, selected, { timeoutMs: COMMAND_TIMEOUT_MS });
-  const red = results.filter(result => result.status === 'failed' && !isLocked(result));
+  const results = await runGates(dir, selected, { budgetMs: BUDGET_MS });
+  const red = results.filter(result => result.status === 'failed' && !failedOnLock(result));
 
   if (red.length === 0) {
     const unchecked = results.filter(result => result.status !== 'ok');
     if (unchecked.length > 0) {
-      const reason = result => (result.status === 'timeout' ? 'time limit' : isLocked(result) ? 'file locked' : 'not started');
+      const reason = result => (result.status === 'timeout' ? 'time limit' : failedOnLock(result) ? 'file locked' : 'not started');
       print({ systemMessage: unchecked.map(result => `Quality gate "${result.gate.name}" could not run (${reason(result)}) - not blocking.`).join('\n') });
       process.exit(0);
     }

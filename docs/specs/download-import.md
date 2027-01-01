@@ -83,6 +83,7 @@ client are spec `fail-handling`.
 | A season pack whose download also holds an episode of another season | That file stays; because a video is left, the download folder is kept even with "remove completed" (AC-08, AC-12) |
 | A season pack covering an episode that has not aired yet | Its file is imported with the others: the pack's grab holds the whole season |
 | The new file has the same name as the old one | The old file is not recycled; the new one takes its place |
+| The old file also holds an episode the download does not bring (`S01E01-E02`, upgrade of E01) | The old file stays for that episode; a pack that brings all its episodes replaces it with the last one |
 | An episode without a known air date and without a title | No wait: there is no 48-hour window to wait for (AC-09) |
 | The download disappears from the client while the import is retried | Spec `fail-handling` AC-10 (vanished after 24 hours) |
 | A grab is in shadow mode | Not followed: shadow grabs are not active |
