@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.1](https://github.com/amigo-labs/sofarr/compare/v1.5.0...v1.5.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **db:** wait for another writer instead of failing as locked ([7c92b49](https://github.com/amigo-labs/sofarr/commit/7c92b4940515209b1757237ffc48725d270bc101))
+* keep the other episode of a double file, free interrupted grabs ([e997598](https://github.com/amigo-labs/sofarr/commit/e9975986414d755eee2cbe34dca4da7651482e19))
+* **server:** free grabs that were interrupted before the client answered ([93a28bc](https://github.com/amigo-labs/sofarr/commit/93a28bc9ff148c30ae8cba48fb0d984e7d781623))
+* **server:** keep a file that also holds an episode the download lacks ([f92ebad](https://github.com/amigo-labs/sofarr/commit/f92ebad937fac35de7666c59a6883ccd7ed5c063))
+* **server:** keep the library whole when an import fails ([bb74bec](https://github.com/amigo-labs/sofarr/commit/bb74bec41c7fc9d09165812d0248db2f050eb2f4))
+* **server:** keep the library whole when an import fails; dependencies ([a12f4ef](https://github.com/amigo-labs/sofarr/commit/a12f4efab50c2292d386b08e7d8ea91c21d8b829))
+
 ## [1.5.0](https://github.com/amigo-labs/sofarr/compare/v1.4.1...v1.5.0) (2026-12-14)
 
 
